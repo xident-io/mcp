@@ -8,7 +8,7 @@ import { toAgentError, type AgentError } from "./errors.js";
  * plans/requirements-check-trusted-params.md version 4, Part 1 and Part 1c).
  * The tools check them first so an agent gets the refusal without a network
  * call, with the same code and message the API would send. The tools never
- * round the age themselves: the API is the one place that turns 19 into 21.
+ * change the age: the API stores it as sent (19 stays 19).
  */
 
 /** The youngest minimum age a session may ask for. */
@@ -18,9 +18,13 @@ export const MIN_AGE_CEILING = 25;
 
 /** Tool input description of `min_age`, shared by both servers. */
 export const MIN_AGE_DESCRIPTION =
-  "Required for age_verification: a whole number from 12 to 25. Xident rounds it up to the next of " +
-  "12, 15, 18, 21 or 25 and enforces that band, so 19 is enforced as 21. An id_verification takes no " +
-  "age: leave it out or send 0. Any other value is refused with INVALID_MIN_AGE.";
+  "For age_verification: a whole number from 12 to 25. Xident stores it exactly: an ID document is " +
+  "checked at that age, and the camera check starts from the next of 12, 15, 18, 21 or 25 at or above " +
+  "it. So 19 is checked at 19 on a document and from 21 on the camera. Leave it out only when the " +
+  "website uses Auto Mode (a content category): the local rule of the visitor's country then decides, " +
+  "and a min_age you send can only raise it. Without Auto Mode a missing min_age is refused with " +
+  "INVALID_MIN_AGE. An id_verification takes no age: leave it out or send 0. Any other value is " +
+  "refused with INVALID_MIN_AGE. Xident recommends Auto Mode without min_age.";
 
 /** Tool input description of `purpose`, shared by both servers. */
 export const PURPOSE_DESCRIPTION =
@@ -48,8 +52,7 @@ export const MISSING_CALLBACK_URL_MESSAGE = "callback_url is required";
 export const MISSING_USER_ID_MESSAGE =
   "user_id is required: pass your own identifier for the person being verified";
 export const INVALID_MIN_AGE_MESSAGE =
-  "min_age must be between 12 and 25; it is rounded up to the next of 12, 15, 18, 21 or 25 " +
-  "(19 is enforced as 21). An id_verification takes no min_age.";
+  "min_age must be a whole number from 12 to 25. An id_verification takes no min_age.";
 export const ID_VERIFICATION_FACIAL_MESSAGE =
   "verification_mode facial cannot be combined with purpose id_verification, which always requires a document";
 export const INVALID_PURPOSE_MESSAGE = "purpose must be 'age_verification' or 'id_verification'";
@@ -75,11 +78,16 @@ function isUnset(v: unknown): boolean {
 
 /**
  * Return the refusal the API would give for these init settings, or null when
- * the API's settings rules accept them.
+ * the local checks find nothing to refuse. Null does not promise that the API
+ * accepts the request: a missing min_age on an age verification depends on
+ * the website (Auto Mode), which only the API can check.
  *
  * `args` is the request body exactly as it will be sent: a missing key means
  * the field is not sent. The checks run in the API's own order (init.go), so
- * an input with two problems gets the code the API would give first.
+ * an input with two problems gets the code the API would give first. One
+ * exception: with min_age left out and a bad verification_mode, the tool
+ * answers INVALID_VERIFICATION_MODE, while the API answers INVALID_MIN_AGE
+ * first for a website that is not in Auto Mode.
  *
  * The tools' input schemas are deliberately loose about these fields (types
  * only, no required list, no bounds): the MCP SDK refuses a schema failure
@@ -107,12 +115,18 @@ export function checkInitArgs(args: Readonly<Record<string, unknown>>): AgentErr
       return refuse("INVALID_MIN_AGE", INVALID_MIN_AGE_MESSAGE);
     }
   } else if (
-    // Any other purpose is an age verification: the age is required and
-    // must be a whole number from 12 to 25.
-    typeof minAge !== "number" ||
+    // Any other purpose is an age verification. A missing age (or 0, which
+    // the API reads the same way) is left to the API: a website in Auto Mode
+    // may leave it out, and only the API knows whether the website is in
+    // Auto Mode (api init.go, NormalizeInitMinAge). A website that is not
+    // gets 400 INVALID_MIN_AGE from the API itself. An age that is sent must
+    // be a whole number from 12 to 25.
+    minAge !== undefined &&
+    minAge !== 0 &&
+    (typeof minAge !== "number" ||
     !Number.isInteger(minAge) ||
     minAge < MIN_AGE_FLOOR ||
-    minAge > MIN_AGE_CEILING
+    minAge > MIN_AGE_CEILING)
   ) {
     return refuse("INVALID_MIN_AGE", INVALID_MIN_AGE_MESSAGE);
   }

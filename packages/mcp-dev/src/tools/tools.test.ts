@@ -206,7 +206,6 @@ describe("xident_start_test_verification", () => {
 
   it.each([
     ["no callback_url", { min_age: 18 }, "MISSING_CALLBACK_URL"],
-    ["an age verification with no min_age", { callback_url: cb }, "INVALID_MIN_AGE"],
     ["min_age 26", { callback_url: cb, min_age: 26 }, "INVALID_MIN_AGE"],
     ["an id verification with min_age 18", { callback_url: cb, purpose: "id_verification", min_age: 18 }, "INVALID_MIN_AGE"],
     ["an id verification with facial",
@@ -254,6 +253,13 @@ describe("xident_start_test_verification", () => {
     expect(JSON.parse(String((fetchImpl.mock.calls[0]![1] as RequestInit).body))).toEqual({
       min_age: 21, purpose: "age_verification", verification_mode: "document", callback_url: cb, user_id: "u-9",
     });
+  });
+
+  it("sends an age verification without min_age, for the API to decide (Auto Mode)", async () => {
+    const fetchImpl = vi.fn(async () => json(200, { token: "xit_5" }));
+    await startTestVerificationTool.handler({ callback_url: cb, user_id: "u-9" }, sandboxCtx(fetchImpl as never));
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String((fetchImpl.mock.calls[0]![1] as RequestInit).body))).toEqual({ callback_url: cb, user_id: "u-9" });
   });
 
   it("sends an id verification with min_age 0, as the API accepts it", async () => {

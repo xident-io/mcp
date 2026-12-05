@@ -69,7 +69,6 @@ describe("xident_start_verification through tools/call", () => {
     ["min_age 26", { ...valid, min_age: 26 }, "INVALID_MIN_AGE"],
     ["min_age 11", { ...valid, min_age: 11 }, "INVALID_MIN_AGE"],
     ["min_age 18.5", { ...valid, min_age: 18.5 }, "INVALID_MIN_AGE"],
-    ["an age verification with no min_age", { ...valid, min_age: undefined }, "INVALID_MIN_AGE"],
     ["an id verification with min_age 18", { ...valid, purpose: "id_verification" }, "INVALID_MIN_AGE"],
     ["an id verification with facial",
       { ...valid, min_age: undefined, purpose: "id_verification", verification_mode: "facial" },
@@ -106,6 +105,43 @@ describe("xident_start_verification through tools/call", () => {
       min_age: 19, purpose: "age_verification", verification_mode: "document",
       callback_url: "https://example.com/done", user_id: "u-1",
     });
+  });
+
+  it("sends an age verification without min_age to the API, which decides (Auto Mode)", async () => {
+    // A website in Auto Mode may leave min_age out; only the API knows the
+    // website's mode. Fails if the tool refuses a missing age again, or adds one.
+    const f = vi.fn(async () => jsonRes(201, { success: true, data: { token: "xit_5" } }));
+    const { payload } = await callStart({ ...valid, min_age: undefined }, f);
+    expect(payload).toEqual({ token: "xit_5" });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String((f.mock.calls[0]![1] as RequestInit).body))).toEqual({
+      callback_url: "https://example.com/done", user_id: "u-1",
+    });
+  });
+
+  it("passes the API's refusal of a missing min_age through (website not in Auto Mode)", async () => {
+    const msg = "min_age is required for age_verification unless the website uses Auto Mode (a content category): a whole number from 12 to 25";
+    const f = vi.fn(async () => jsonRes(400, { success: false, error: { code: "INVALID_MIN_AGE", message: msg } }));
+    const { payload } = await callStart({ ...valid, min_age: undefined }, f);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(payload).toMatchObject({ error: true, status: 400, code: "INVALID_MIN_AGE", message: msg });
+  });
+
+  it("sends an age verification with min_age 0 as 0, which the API reads as not sent", async () => {
+    const f = vi.fn(async () => jsonRes(201, { success: true, data: { token: "xit_6" } }));
+    const { payload } = await callStart({ ...valid, min_age: 0 }, f);
+    expect(payload).toEqual({ token: "xit_6" });
+    const init = f.mock.calls[0]![1] as RequestInit;
+    expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("k-1");
+    expect(JSON.parse(String(init.body))).toEqual({ min_age: 0, callback_url: "https://example.com/done", user_id: "u-1" });
+  });
+
+  it("still refuses a bad verification_mode locally when min_age is left out", async () => {
+    // Fails if a missing age skips the checks that follow it.
+    const f = vi.fn(async () => jsonRes(201, {}));
+    const { payload } = await callStart({ ...valid, min_age: undefined, verification_mode: "manual" }, f);
+    expect(payload).toMatchObject({ error: true, status: 400, code: "INVALID_VERIFICATION_MODE" });
+    expect(f).not.toHaveBeenCalled();
   });
 
   it("accepts an id verification with min_age 0, as the API does", async () => {

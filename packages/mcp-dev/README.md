@@ -57,13 +57,19 @@ reason code.
 ### Starting a test verification
 
 `xident_start_test_verification` needs `callback_url`. For `age_verification`
-(the default) it also needs `min_age`, a whole number from 12 to 25: Xident
-rounds it up to the next of 12, 15, 18, 21 or 25, so 19 is enforced as 21. An
+(the default) it also needs `min_age`, a whole number from 12 to 25, unless the
+website uses Auto Mode (a content category). Xident stores `min_age` exactly:
+an ID document is checked at that age, and the camera check starts from the
+next of 12, 15, 18, 21 or 25 at or above it. So 19 is checked at 19 on a
+document and from 21 on the camera. In Auto Mode you may leave `min_age` out:
+the local rule of the visitor's country decides, and a `min_age` you send can
+only raise it. Xident recommends Auto Mode without `min_age`. Without Auto Mode
+the API refuses a missing `min_age` with `INVALID_MIN_AGE`. An
 `id_verification` takes no `min_age` (leave it out or send 0) and cannot use
 `verification_mode: facial`. Every session needs a `user_id`: leave it out and
 the tool generates `mcp-dev-<random>`. End it with `+fail` to make the sandbox
-session fail. A mistake gets the API's own error code from the tool, before any
-request.
+session fail. Any other mistake gets the API's own error code from the tool,
+before any request.
 
 ### Reading a result and deciding access
 
@@ -78,6 +84,10 @@ tool adds `access`:
   wallet pass. An `id_verification` result has no gate and never proves an age.
 - `same_user`: `external_user_id` is `expected_user_id`.
 - `test`, and `granted` (both checks pass).
+
+`checks.age.gate` is the session's `min_age` as stored, whatever completed the
+session. A session started at 19 reports 19, also when the camera checked it
+with the 21 model, so a backend that requires 21 refuses it.
 
 Every result from this sandbox server is a test-key verdict, so `granted` is
 false unless you pass `allow_test_results: true`. A production backend never
@@ -107,7 +117,7 @@ rename is a broken promise, not a snapshot to regenerate.
 
 One planned exception: from the API release that makes every session setting
 server-only (xident-io/api#44), the start tools follow the API's init rules.
-`user_id` is required, `min_age` is 12 to 25, and the dev tool requires
+`user_id` is required, `min_age` is 12 to 25 (or left out in Auto Mode), and the dev tool requires
 `callback_url`. The API refuses the old inputs from that release, so keeping
 them would only move the error to the API call. The settings fields of the
 start tools' schemas carry their types only (no required list, bounds or

@@ -217,10 +217,12 @@ describe("xident_start_verification settings (api PR #44)", () => {
     expect(start.inputSchema["user_id"]!.description ?? "").toContain("MISSING_USER_ID");
   });
 
-  it("explains the band rounding and the id_verification rule to the agent", () => {
+  it("explains the exact age, Auto Mode and the id_verification rule to the agent", () => {
     const d = start.inputSchema["min_age"]!.description ?? "";
     expect(d).toContain("12 to 25");
-    expect(d).toContain("19 is enforced as 21");
+    expect(d).toContain("19 is checked at 19 on a document and from 21 on the camera");
+    expect(d).toContain("Auto Mode");
+    expect(d).not.toContain("enforced as 21");
     expect(d).toContain("id_verification");
     expect(start.inputSchema["verification_mode"]!.description ?? "").toContain("facial cannot be combined");
   });
@@ -251,7 +253,6 @@ describe("xident_start_verification settings (api PR #44)", () => {
 
   it.each([
     ["a blank user_id", { ...valid, user_id: "   " }, "MISSING_USER_ID"],
-    ["an age verification with no min_age", { ...valid, min_age: undefined }, "INVALID_MIN_AGE"],
     ["an id verification with min_age 18", { ...valid, purpose: "id_verification" }, "INVALID_MIN_AGE"],
     ["an id verification with facial",
       { ...valid, min_age: undefined, purpose: "id_verification", verification_mode: "facial" },
@@ -274,6 +275,16 @@ describe("xident_start_verification settings (api PR #44)", () => {
     expect(f.mock.calls[0]![0]).toBe("https://api.test/verify/v1/init");
     expect(JSON.parse(String((f.mock.calls[0]![1] as RequestInit).body))).toEqual({
       purpose: "id_verification", verification_mode: "document",
+      callback_url: "https://example.com/done", user_id: "u-1",
+    });
+  });
+
+  it("lets an age verification without min_age through, for the API to decide (Auto Mode)", async () => {
+    // Fails if the handler refuses a missing age before the request again.
+    const f = vi.fn(async () => jsonRes(201, { success: true, data: { token: "xit_5" } }));
+    await start.handler({ ...valid, min_age: undefined }, clientWith(f));
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String((f.mock.calls[0]![1] as RequestInit).body))).toEqual({
       callback_url: "https://example.com/done", user_id: "u-1",
     });
   });

@@ -17,7 +17,8 @@ import { accessCheck, ageGateOf, belongsToUser, provesAge, readAccessArgs } from
  *   tenant_result_xident_id_reuse.json  built from the API code at c2d6890
  *     (#45: account_reuse.go, session_result_view.go): a returning user's
  *     Xident ID answered the session, verification_type xident_id, every
- *     check performed:false passed:false, gate 21 (the session's band).
+ *     check performed:false passed:false, gate 21 (the session's minimum age
+ *     as stored).
  *   webhook_session_success_reuse.json  the webhook envelope around it.
  *   tenant_result_eu_wallet.json        built from TenantResultView at api
  *     c2d6890: the EU wallet path (wallet.go stores only the wallet result),
@@ -43,6 +44,14 @@ describe("provesAge", () => {
     expect(provesAge(DOCUMENT, 18)).toBe(true);
     expect(provesAge(DOCUMENT, 21)).toBe(true);
     expect(provesAge(DOCUMENT, 25)).toBe(false);
+  });
+
+  it("a gate of 19 proves 19 and not 21 (the API reports the stored age, 19 stays 19)", () => {
+    // Fails if the rule rounds the gate or the required age to a band.
+    const gate19 = { ...DOCUMENT, checks: { ...(DOCUMENT["checks"] as object), age: { performed: true, passed: true, gate: 19 } } };
+    expect(provesAge(gate19, 19)).toBe(true);
+    expect(provesAge(gate19, 18)).toBe(true);
+    expect(provesAge(gate19, 21)).toBe(false);
   });
 
   it("an ID-only result proves no age at all", () => {

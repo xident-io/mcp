@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkInitArgs, ID_VERIFICATION_FACIAL_MESSAGE, INVALID_MIN_AGE_MESSAGE, INVALID_PURPOSE_MESSAGE,
-  INVALID_VERIFICATION_MODE_MESSAGE, MISSING_USER_ID_MESSAGE,
+  INVALID_VERIFICATION_MODE_MESSAGE, MIN_AGE_DESCRIPTION, MISSING_USER_ID_MESSAGE,
 } from "./init-args.js";
 
 const base = { callback_url: "https://example.com/done", user_id: "u-1" };
@@ -21,7 +21,6 @@ describe("checkInitArgs", () => {
   it.each([
     ["11", 11],
     ["26", 26],
-    ["0", 0],
     ["99, the old ceiling", 99],
     ["1, the old floor", 1],
     ["a fraction", 18.5],
@@ -33,10 +32,34 @@ describe("checkInitArgs", () => {
     expect(out!.message).toBe(INVALID_MIN_AGE_MESSAGE);
   });
 
-  it("refuses an age verification without min_age", () => {
-    // Fails if a missing age is treated as "no age check".
-    expect(checkInitArgs({ ...base })!.code).toBe("INVALID_MIN_AGE");
-    expect(checkInitArgs({ ...base, purpose: "age_verification" })!.code).toBe("INVALID_MIN_AGE");
+  it("leaves an age verification without min_age, or with 0, to the API", () => {
+    // A website in Auto Mode may leave min_age out, and only the API knows
+    // whether it is in Auto Mode (api init.go, NormalizeInitMinAge). The API
+    // reads 0 as "not sent". Fails if the tool refuses a missing age again.
+    expect(checkInitArgs({ ...base })).toBeNull();
+    expect(checkInitArgs({ ...base, purpose: "age_verification" })).toBeNull();
+    expect(checkInitArgs({ ...base, min_age: 0 })).toBeNull();
+    expect(checkInitArgs({ ...base, purpose: "age_verification", min_age: 0 })).toBeNull();
+  });
+
+  it("still checks the other rules when min_age is left out", () => {
+    // Fails if a missing age skips the checks that follow it.
+    expect(checkInitArgs({ ...base, verification_mode: "manual" })!.code).toBe("INVALID_VERIFICATION_MODE");
+    expect(checkInitArgs({ ...base, purpose: "kyc" })!.code).toBe("INVALID_PURPOSE");
+  });
+
+  it("copies the API's INVALID_MIN_AGE text exactly (api models/min_age.go MinAgeErrorMessage)", () => {
+    // Fails if the local refusal names a rounding rule the API dropped.
+    expect(INVALID_MIN_AGE_MESSAGE).toBe("min_age must be a whole number from 12 to 25. An id_verification takes no min_age.");
+  });
+
+  it("describes min_age as the API applies it: exact, Auto Mode, no age for id_verification", () => {
+    // Fails if the description goes back to "19 is enforced as 21".
+    expect(MIN_AGE_DESCRIPTION).toContain("12 to 25");
+    expect(MIN_AGE_DESCRIPTION).toContain("19 is checked at 19 on a document and from 21 on the camera");
+    expect(MIN_AGE_DESCRIPTION).toContain("Auto Mode");
+    expect(MIN_AGE_DESCRIPTION).toContain("id_verification takes no age");
+    expect(MIN_AGE_DESCRIPTION).not.toMatch(/enforced as|rounds it up|rounded up/);
   });
 
   it.each([
@@ -108,7 +131,8 @@ describe("checkInitArgs", () => {
 
   it("reads an empty purpose as an age verification, as the API does", () => {
     expect(checkInitArgs({ ...base, purpose: "", min_age: 18 })).toBeNull();
-    expect(checkInitArgs({ ...base, purpose: "" })!.code).toBe("INVALID_MIN_AGE");
+    // An empty purpose keeps the age rules: a sent age must be 12 to 25.
+    expect(checkInitArgs({ ...base, purpose: "", min_age: 30 })!.code).toBe("INVALID_MIN_AGE");
   });
 
   it("gives the code the API gives first when two settings are wrong", () => {
