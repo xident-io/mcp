@@ -37,6 +37,13 @@ describe("toAgentError", () => {
     expect(e.retryable).toBe(false);
   });
 
+  it("tells an agent that a missing min_age is fine only in Auto Mode, with no rounding", () => {
+    const e = toAgentError(400, { error: { code: "INVALID_MIN_AGE", message: "x" } });
+    expect(e.fix).toContain("Auto Mode");
+    expect(e.fix).toContain("12 to 25");
+    expect(e.fix).not.toMatch(/round/);
+  });
+
   it("tells an agent not to reuse an idempotency key for other settings", () => {
     const e = toAgentError(422, { error: { code: "IDEMPOTENCY_KEY_MISMATCH" } });
     expect(e.fix).toContain("new key");

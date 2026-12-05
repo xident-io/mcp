@@ -53,9 +53,16 @@ Required fields:
 - `callback_url`: where the widget returns the person.
 - `user_id`: your own identifier for the person being verified. It comes back on
   the callback and in the result.
-- `min_age`, for `age_verification` (the default): a whole number from 12 to 25.
-  Xident rounds it up to the next of 12, 15, 18, 21 or 25 and enforces that
-  band, so 19 is enforced as 21.
+- `min_age`, for `age_verification` (the default): a whole number from 12 to 25,
+  unless the website uses Auto Mode (a content category). Xident stores it
+  exactly: an ID document is checked at that age, and the camera check starts
+  from the next of 12, 15, 18, 21 or 25 at or above it; the strictness setting and
+  country rules can make it use an older model age. So 19 is checked at 19
+  on a document and from 21 on the camera. In Auto Mode you may leave it out:
+  the session then uses the highest of three ages: the visitor's country rule,
+  the website's own saved minimum age, and a `min_age` you send, so a `min_age`
+  you send can only raise it. Xident recommends Auto Mode without `min_age`. Without Auto
+  Mode a missing `min_age` is refused with `INVALID_MIN_AGE`.
 
 Optional fields: `purpose` (`age_verification` default, or `id_verification`,
 which always needs a document and a face match and takes no `min_age`),
@@ -134,7 +141,10 @@ when all of these hold:
 3. **For an age gate: `checks.age.gate` is present and at least the age your
    backend requires** (your own setting, never a value from the request). An
    `id_verification` result has no gate: it proves who the person is, not an
-   age, so it never counts as an age verification.
+   age, so it never counts as an age verification. The gate is the session's
+   `min_age` as stored, whatever completed the session: a session started at
+   19 reports 19, also when the camera checked it with the 21 model, so a
+   backend that requires 21 refuses it.
 4. **`test` is not `true`.** A test key settles every session at once with no
    real check, yet the result is verified and carries a gate. Accept it only in
    local development, behind an explicit setting.
@@ -160,6 +170,14 @@ const granted =
   Number.isInteger(gate) && gate >= REQUIRED_MIN_AGE &&
   result.test !== true;                            // a test-key verdict grants nothing
 ```
+
+**In Auto Mode the gate differs per country.** The session age is the highest
+of three: the visitor's country rule, the website's own saved minimum age, and
+a `min_age` sent in init. A fixed `REQUIRED_MIN_AGE` above a country's age
+refuses visitors from that country whom the session passed. It never lets one
+through. So in Auto Mode, set `REQUIRED_MIN_AGE` to the lowest age your backend
+itself accepts, or compare the gate with your own rule for the visitor's
+country.
 
 The other `checks` are for your logs and support tooling, not for recomputing
 the decision. The MCP result tools apply these checks when you pass

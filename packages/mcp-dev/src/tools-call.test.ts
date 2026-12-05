@@ -50,7 +50,6 @@ describe("xident_start_test_verification through tools/call", () => {
     ["a missing callback_url", { min_age: 18, user_id: "u-1" }, "MISSING_CALLBACK_URL"],
     ["a blank user_id", { callback_url: cb, min_age: 18, user_id: "" }, "MISSING_USER_ID"],
     ["min_age 26", { callback_url: cb, min_age: 26 }, "INVALID_MIN_AGE"],
-    ["an age verification with no min_age", { callback_url: cb }, "INVALID_MIN_AGE"],
     ["an id verification with min_age 18", { callback_url: cb, purpose: "id_verification", min_age: 18 }, "INVALID_MIN_AGE"],
     ["an id verification with facial",
       { callback_url: cb, purpose: "id_verification", verification_mode: "facial" }, "INVALID_VERIFICATION_MODE"],
@@ -82,6 +81,14 @@ describe("xident_start_test_verification through tools/call", () => {
       user_id: expect.stringMatching(/^mcp-dev-[0-9a-f]{16}$/),
     });
     expect(payload["user_id"]).toBe(body["user_id"]);
+  });
+
+  it("sends an age verification without min_age to the API, which decides (Auto Mode)", async () => {
+    // Fails if the tool refuses a missing age again, or adds one.
+    const f = vi.fn(async () => json(201, { token: "xit_5" }));
+    const { payload } = await start({ callback_url: cb, user_id: "u-1" }, f);
+    expect(payload["created"]).toBe(true);
+    expect(JSON.parse(String((f.mock.calls[0]![1] as RequestInit).body))).toEqual({ callback_url: cb, user_id: "u-1" });
   });
 
   it("accepts an id verification with min_age 0, as the API does", async () => {

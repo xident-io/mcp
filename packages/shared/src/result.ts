@@ -115,7 +115,11 @@ export const EXPECTED_USER_ID_DESCRIPTION =
 
 /** Tool input description of `required_min_age`, shared by both servers. */
 export const REQUIRED_MIN_AGE_DESCRIPTION =
-  "Optional, with expected_user_id: the minimum age your backend requires, a whole number from 12 to 25.";
+  "Optional, with expected_user_id: the minimum age your backend requires, a whole number from 12 to 25. " +
+  "In Auto Mode the gate differs per country (the highest of the visitor's country rule, the website's " +
+  "saved minimum age and the init min_age). A value above a country's age then refuses visitors the " +
+  "session passed; it never lets one through. In Auto Mode, send the lowest age your backend itself " +
+  "accepts, or compare checks.age.gate with your own rule for the visitor's country.";
 
 /** Tool input description of `allow_test_results` (development server only). */
 export const ALLOW_TEST_RESULTS_DESCRIPTION =

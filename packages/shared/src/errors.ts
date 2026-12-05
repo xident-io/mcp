@@ -42,7 +42,7 @@ const GUIDANCE: Record<string, { fix: string; retryable: boolean }> = {
     retryable: false,
   },
   INVALID_MIN_AGE: {
-    fix: "For age_verification send min_age as a whole number from 12 to 25 (it is rounded up to the next of 12, 15, 18, 21 or 25). For id_verification leave min_age out, or send 0.",
+    fix: "For age_verification send min_age as a whole number from 12 to 25, or leave it out when the website uses Auto Mode (a content category). For id_verification leave min_age out, or send 0.",
     retryable: false,
   },
   INVALID_ACCESS_CHECK: {
