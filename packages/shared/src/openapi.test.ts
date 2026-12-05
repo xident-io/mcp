@@ -588,3 +588,13 @@ describe("bundled spec: the init and requirements rules of api PR #44", () => {
     }
   });
 });
+
+describe("bundled spec: routes the API removed", () => {
+  it("does not publish DELETE /verify/v1/accounts/me (removed 2026-12-05, api #229)", () => {
+    // The spec is copied from the docs site. A stale copy with a fresh pin
+    // would bring the route back without any other test failing.
+    expect(findEndpoint("/verify/v1/accounts/me", "delete")).toBeNull();
+    // The GET on the same path is still a public route.
+    expect(findEndpoint("/verify/v1/accounts/me", "get")).not.toBeNull();
+  });
+});
