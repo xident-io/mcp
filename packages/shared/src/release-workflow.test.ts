@@ -29,6 +29,13 @@ function codeLines(text: string): string[] {
   return text.split("\n").map((line) => (line.trimStart().startsWith("#") ? "" : line));
 }
 
+/** For permission rules: drop a trailing comment and every quote, so
+ * `id-token: write # x`, `id-token: "write"` and `"id-token": write` all
+ * read as `id-token: write`. */
+function norm(line: string): string {
+  return line.replace(/\s+#.*$/, '').replace(/["']/g, '');
+}
+
 function indentOf(line: string): number {
   return line.length - line.trimStart().length;
 }
@@ -81,6 +88,8 @@ const [pubStart, pubEnd] = jobMap.get("publish") ?? [0, 0];
 const publish = lines.slice(pubStart, pubEnd);
 const [buildStart, buildEnd] = jobMap.get("build") ?? [0, 0];
 const build = lines.slice(buildStart, buildEnd);
+const normalized = lines.map(norm);
+const publishNorm = publish.map(norm);
 
 describe("release workflow: trusted publishing only", () => {
   it("has exactly the jobs build and publish", () => {
@@ -110,21 +119,41 @@ describe("release workflow: trusted publishing only", () => {
   });
 
   it("grants no write-all and no one-line permissions anywhere", () => {
-    expect(lines.filter((l) => /write-all|read-all/.test(l))).toEqual([]);
-    expect(lines.filter((l) => /permissions:\s*\S/.test(l))).toEqual([]);
+    expect(normalized.filter((l) => /write-all|read-all/.test(l))).toEqual([]);
+    expect(normalized.filter((l) => /permissions:\s*\S/.test(l))).toEqual([]);
+  });
+
+  it("the build job has no permissions key", () => {
+    expect(build.map(norm).filter((l) => /^\s*permissions\s*:/.test(l))).toEqual([]);
   });
 
   it("the only write permission is id-token: write in the publish job's permissions", () => {
-    const writes = lines
+    const writes = normalized
       .map((l, i) => [l, i] as const)
-      .filter(([l]) => /^\s*[A-Za-z_-]+:\s*write\s*$/.test(l));
+      .filter(([l]) => /^\s*[A-Za-z_-]+\s*:\s*write\s*$/.test(l));
     expect(writes.map(([l]) => l.trim())).toEqual(["id-token: write"]);
     const permAt = publish.findIndex((l) => /^    permissions:\s*$/.test(l));
     expect(permAt, "publish job has its own permissions block").toBeGreaterThanOrEqual(0);
-    expect(blockUnder(publish, permAt).sort()).toEqual(["contents: read", "id-token: write"]);
+    expect(blockUnder(publishNorm, permAt).sort()).toEqual(["contents: read", "id-token: write"]);
     const writeAt = (writes[0] as readonly [string, number])[1];
     expect(writeAt).toBeGreaterThan(pubStart + permAt);
     expect(writeAt).toBeLessThan(pubEnd);
+  });
+
+  it("the publish job has no job-level env and no step flow control or shell overrides", () => {
+    expect(publishNorm.filter((l) => /^    env\s*:/.test(l))).toEqual([]);
+    const banned = /^\s*-?\s*(continue-on-error|if|shell|working-directory)\s*:/;
+    expect(publishNorm.filter((l) => banned.test(l))).toEqual([]);
+    expect(publish.filter((l) => /\bsecrets\b|\bvars\./.test(l))).toEqual([]);
+  });
+
+  it("the Publish step env is exactly PACKAGES, RELEASE_VERSION, TARBALL_DIR", () => {
+    const envs = publishNorm.map((l, i) => [l, i] as const).filter(([l]) => /^\s*env\s*:/.test(l));
+    expect(envs.length, "one env block in the publish job").toBe(1);
+    const [envLine, envAt] = envs[0] as readonly [string, number];
+    expect(indentOf(envLine), "env belongs to a step").toBe(8);
+    const keys = blockUnder(publishNorm, envAt).map((l) => l.split(":")[0]?.trim());
+    expect(keys.sort()).toEqual(["PACKAGES", "RELEASE_VERSION", "TARBALL_DIR"]);
   });
 
   it("the publish job waits for the build job", () => {

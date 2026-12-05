@@ -25,6 +25,7 @@ const save = () => fs.writeFileSync(file, JSON.stringify(state));
 const args = process.argv.slice(2);
 if (args[0] === '--version') { console.log(state.version); process.exit(0); }
 if (args[0] === 'view') {
+  if (state.viewError) { console.error('npm error code ETIMEDOUT'); process.exit(1); }
   const entry = state.registry[args[1]];
   if (!entry) { console.error('npm error code E404'); process.exit(1); }
   if (args[2] === 'dist.integrity') console.log(entry.integrity);
@@ -34,12 +35,16 @@ if (args[0] === 'view') {
   process.exit(0);
 }
 if (args[0] === 'publish') {
+  if (state.publishFails) { console.error('npm error code E403'); process.exit(1); }
   const tgz = args[1];
   const pkg = JSON.parse(execFileSync('tar', ['-xzOf', tgz, 'package/package.json'], { encoding: 'utf8' }));
   const spec = pkg.name + '@' + pkg.version;
   const integrity = 'sha512-' + crypto.createHash('sha512').update(fs.readFileSync(tgz)).digest('base64');
-  state.registry[spec] = { integrity, provenance: !state.noProvenanceOnPublish };
-  state.published.push({ spec, args: args.slice(2) });
+  state.registry[spec] = {
+    integrity: state.corruptOnPublish ? 'sha512-b3RoZXI=' : integrity,
+    provenance: !state.noProvenanceOnPublish && !(state.noProvenanceFor || []).includes(spec),
+  };
+  state.published.push({ spec, path: tgz, args: args.slice(2) });
   save();
   process.exit(0);
 }
@@ -53,8 +58,12 @@ interface Registry {
 interface State {
   version: string;
   registry: Registry;
-  published: { spec: string; args: string[] }[];
+  published: { spec: string; path: string; args: string[] }[];
   noProvenanceOnPublish: boolean;
+  noProvenanceFor?: string[];
+  viewError?: boolean;
+  publishFails?: boolean;
+  corruptOnPublish?: boolean;
 }
 
 let work: string;
@@ -85,15 +94,16 @@ function readState(): State {
   return JSON.parse(readFileSync(stateFile, "utf8")) as State;
 }
 
-function run(packages: string, version: string) {
+function run(packages: string, version: string, opts: { cwd?: string; tarballDir?: string } = {}) {
   const r = spawnSync("bash", [SCRIPT], {
     encoding: "utf8",
+    ...(opts.cwd ? { cwd: opts.cwd } : {}),
     env: {
       ...process.env,
       PATH: `${bin}:${process.env["PATH"] ?? ""}`,
       PACKAGES: packages,
       RELEASE_VERSION: version,
-      TARBALL_DIR: tarballs,
+      TARBALL_DIR: opts.tarballDir ?? tarballs,
       PROVENANCE_WAIT_SECONDS: "0",
       PROVENANCE_POLL_SECONDS: "1",
       FAKE_NPM_STATE: stateFile,
@@ -123,10 +133,10 @@ describe("publish-tarballs.sh", () => {
     makeTarball("@xident/node", "3.4.1");
     const r = run("@xident/node", "v3.4.1");
     expect(r.code, r.out).toBe(0);
-    expect(readState().published).toEqual([
+    expect(readState().published.map(({ spec, args }) => ({ spec, args }))).toEqual([
       { spec: "@xident/node@3.4.1", args: ["--access", "public", "--provenance", "--loglevel", "verbose"] },
     ]);
-    expect(r.out).toContain("@xident/node@3.4.1 provenance: https://slsa.dev/provenance/v1");
+    expect(r.out).toContain("@xident/node@3.4.1 provenance: https://slsa.dev/provenance/v1, integrity matches");
   });
 
   it("skips a version already on npm with the same content", () => {
@@ -134,7 +144,7 @@ describe("publish-tarballs.sh", () => {
     writeState({ registry: { "@xident/node@3.4.1": { integrity: integrityOf(tgz), provenance: true } } });
     const r = run("@xident/node", "3.4.1");
     expect(r.code, r.out).toBe(0);
-    expect(r.out).toContain("already on npm with the same content: skipped");
+    expect(r.out).toContain("already on npm with the same content: will skip");
     expect(readState().published).toEqual([]);
   });
 
@@ -227,5 +237,75 @@ describe("publish-tarballs.sh", () => {
       "@xident/mcp-dev@0.2.0",
       "@xident/mcp@0.2.0",
     ]);
+  });
+
+  it("works with a relative TARBALL_DIR, as in the workflow", () => {
+    makeTarball("@xident/node", "3.4.1");
+    const r = run("@xident/node", "v3.4.1", { cwd: work, tarballDir: "tarballs" });
+    expect(r.code, r.out).toBe(0);
+    expect(readState().published.map((p) => p.path)).toEqual(["./tarballs/xident-node-3.4.1.tgz"]);
+  });
+
+  it("stops at the first failed npm publish", () => {
+    makeTarball("@xident/mcp-shared", "0.2.0");
+    makeTarball("@xident/mcp-dev", "0.2.0");
+    makeTarball("@xident/mcp", "0.2.0");
+    writeState({ publishFails: true });
+    const r = run("@xident/mcp-shared @xident/mcp-dev @xident/mcp", "0.2.0");
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("publishing @xident/mcp-shared@0.2.0");
+    expect(r.out).toContain("npm error code E403");
+    expect(r.out).not.toContain("publishing @xident/mcp-dev");
+    expect(r.out).not.toContain("provenance record");
+  });
+
+  it("fails, before publishing anything, when npm view errors with something other than E404", () => {
+    makeTarball("@xident/node", "3.4.1");
+    writeState({ viewError: true });
+    const r = run("@xident/node", "3.4.1");
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("failed with an error other than E404");
+    expect(readState().published).toEqual([]);
+  });
+
+  it("fails when the content on npm after publishing differs from the tarball", () => {
+    makeTarball("@xident/node", "3.4.1");
+    writeState({ corruptOnPublish: true });
+    const r = run("@xident/node", "3.4.1");
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("on npm has integrity 'sha512-b3RoZXI='");
+  });
+
+  it.each(["@xident/mcp-dev@0.2.0", "@xident/mcp@0.2.0"])(
+    "fails when %s (not the first package) shows no provenance record",
+    (spec) => {
+      makeTarball("@xident/mcp-shared", "0.2.0");
+      makeTarball("@xident/mcp-dev", "0.2.0");
+      makeTarball("@xident/mcp", "0.2.0");
+      writeState({ noProvenanceFor: [spec] });
+      const r = run("@xident/mcp-shared @xident/mcp-dev @xident/mcp", "0.2.0");
+      expect(r.code).not.toBe(0);
+      expect(r.out).toContain(`${spec} has no provenance record`);
+    },
+  );
+
+  it("publishes nothing when the third package has the wrong version", () => {
+    makeTarball("@xident/mcp-shared", "0.2.0");
+    makeTarball("@xident/mcp-dev", "0.2.0");
+    makeTarball("@xident/mcp", "0.1.9", "xident-mcp-0.2.0.tgz");
+    const r = run("@xident/mcp-shared @xident/mcp-dev @xident/mcp", "0.2.0");
+    expect(r.code).not.toBe(0);
+    expect(readState().published).toEqual([]);
+  });
+
+  it("publishes nothing when the second package is on npm with different content", () => {
+    makeTarball("@xident/mcp-shared", "0.2.0");
+    makeTarball("@xident/mcp-dev", "0.2.0");
+    makeTarball("@xident/mcp", "0.2.0");
+    writeState({ registry: { "@xident/mcp-dev@0.2.0": { integrity: "sha512-b3RoZXI=", provenance: true } } });
+    const r = run("@xident/mcp-shared @xident/mcp-dev @xident/mcp", "0.2.0");
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("@xident/mcp-dev@0.2.0 is already on npm with different content");
+    expect(readState().published).toEqual([]);
   });
 });
