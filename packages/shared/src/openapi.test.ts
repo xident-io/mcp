@@ -439,7 +439,6 @@ describe("the bundled spec", () => {
     for (const [method, path] of [
       ["post", "/verify/v1/accounts/reuse"],
       ["get", "/verify/v1/accounts/me"],
-      ["delete", "/verify/v1/accounts/me"],
       ["get", "/verify/v1/accounts/connections"],
       ["post", "/verify/v1/accounts/passkey/register/begin"],
       ["post", "/verify/v1/accounts/passkey/register/finish"],
@@ -544,7 +543,11 @@ describe("bundled spec: the init and requirements rules of api PR #44", () => {
     expect(minAge["maximum"]).toBe(25);
     expect(minAge["minimum"]).toBe(0);
     expect(String(minAge["description"])).toContain("12 to 25");
-    expect(String(minAge["description"])).toContain("19 is enforced as 21");
+    // The band rule as the api states it since the age check levels
+    // ("19 is enforced as 21" before): an ID document is checked at min_age
+    // exactly, the camera check from the next band at or above it.
+    expect(String(minAge["description"])).toContain("an ID document is checked at it exactly");
+    expect(String(minAge["description"])).toContain("the next of 12, 15, 18, 21 or 25 at or above it");
     expect(String(minAge["description"])).toContain("id_verification takes none");
   });
 

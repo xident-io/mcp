@@ -1318,53 +1318,6 @@
             "$ref": "#/parameters/XApiVersion"
           }
         ]
-      },
-      "delete": {
-        "security": [
-          {
-            "AccountToken": [],
-            "ApiKeyAuth": []
-          }
-        ],
-        "description": "Permanently deletes the authenticated account and all associated data including passkeys, verified ages, and site connections. This action cannot be undone. Implements GDPR Art. 17 right to erasure.",
-        "produces": [
-          "application/json"
-        ],
-        "tags": [
-          "Accounts"
-        ],
-        "summary": "Delete Xident account",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "$ref": "#/parameters/XApiVersion"
-          }
-        ]
       }
     },
     "/verify/v1/accounts/passkey/authenticate/begin": {
@@ -1847,7 +1800,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Completes the session when the signed-in account's age, computed now from the date of birth on its verified government document, reaches the session's minimum age band. Returns 409 account_bracket_insufficient when it does not, and 409 account_reuse_not_applicable for an ID verification, a session that asked for a data match, a session created before init tokens carried its settings, or a session for which a document was already submitted; the caller then runs a normal verification. A key reaches only sessions of its own mode: a session of the other mode answers 404 NOT_FOUND with the same body as an unknown token and is not changed, whether it is still open or already terminal.",
+        "description": "Completes the session when the signed-in account's age, computed now from the date of birth on its verified government document, reaches the session's minimum age. Returns 409 account_bracket_insufficient when it does not, and 409 account_reuse_not_applicable for an ID verification, a session that asked for a data match, a session created before init tokens carried its settings, or a session for which a document was already submitted; the caller then runs a normal verification. A key reaches only sessions of its own mode and its own website (the project the key belongs to): a session of the other mode, or of another website of the same account, answers 404 NOT_FOUND with the same body as an unknown token and is not changed, whether it is still open or already terminal.",
         "consumes": [
           "application/json"
         ],
@@ -2041,7 +1994,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Blacklists the face of the person who completed one of YOUR terminal DOCUMENT verification sessions. Works for as long as your data retention setting keeps the session's face embedding (at most 12 months, chosen in the dashboard under Settings > Data retention); after that the embedding is permanently deleted. Browser-only sessions never capture a face and are rejected with SESSION_HAS_NO_FACE_DATA; sessions past retention are rejected with SESSION_FACE_DATA_EXPIRED. Async \u2014 the entry appears in the list once processed.",
+        "description": "Blacklists the face of the person who completed one of YOUR terminal DOCUMENT verification sessions. Works for as long as your data retention setting keeps the session's face embedding (at most 12 months, chosen in the dashboard under Settings > Data retention); after that the embedding is permanently deleted. Browser-only sessions never capture a face and are rejected with SESSION_HAS_NO_FACE_DATA; sessions past retention are rejected with SESSION_FACE_DATA_EXPIRED. When no face embedding is kept (for example with a retention of 0 days), the face is read from the selfie that was checked with the session's document, and that selfie is deleted within 24 hours of upload; a document session with no such selfie still stored is rejected with SESSION_HAS_NO_JUDGED_SELFIE. Async \u2014 the entry appears in the list once processed. A request answered 201 can still end without an entry, for example when the face embedding and the selfie are both gone by the time the request is processed, when the stored selfie no longer matches the one that was checked, or when no face is found in it.",
         "consumes": [
           "application/json"
         ],
@@ -2093,6 +2046,12 @@
           },
           "409": {
             "description": "Conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "422": {
+            "description": "SESSION_HAS_NO_FACE_DATA, SESSION_FACE_DATA_EXPIRED or SESSION_HAS_NO_JUDGED_SELFIE",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -2529,7 +2488,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Exchange your server key and the verification settings for a short-lived init token and the verify_url to send the person to. Requires a server key (sk_live_, sk_test_, ak_live_, ak_test_ or an agent access token); a public key gets 403 SECRET_KEY_REQUIRED. user_id is required. min_age is 12 to 25 for age_verification and is rounded up to the next of 12, 15, 18, 21 or 25; id_verification takes no min_age and cannot be combined with verification_mode facial. The token lives 10 minutes. Every setting of the session comes from this token; nothing the browser sends can change it.",
+        "description": "Exchange your server key and the verification settings for a short-lived init token and the verify_url to send the person to. Requires a server key (sk_live_, sk_test_, ak_live_, ak_test_ or an agent access token); a public key gets 403 SECRET_KEY_REQUIRED. user_id is required. min_age is optional for a website in Auto Mode (a content category), where Xident uses the minimum age of the local rule in the visitor's country and a min_age you send can only raise it; it is required otherwise for age_verification: 12 to 25. An ID document is checked at min_age exactly; the camera check starts from the next of 12, 15, 18, 21 or 25 at or above it, and the strictness setting and country rules can select an older model age. Xident recommends Auto Mode without min_age. A missing min_age on a website that is not in Auto Mode is refused with 400 INVALID_MIN_AGE. id_verification takes no min_age and cannot be combined with verification_mode facial. The token lives 10 minutes. Every setting of the session comes from this token; nothing the browser sends can change it.",
         "consumes": [
           "application/json"
         ],
@@ -2840,7 +2799,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Returns the current status of an OCR processing task, including results when complete. A result is shown only once the task's verification session holds the document check's decision: while the session is still open the status stays `processing`, and when the session ended without that decision (canceled, expired, retaken) the status is `failed` with error `session_closed` and no result.",
+        "description": "Returns the current status of an OCR processing task, including results when complete. A result is shown only once the task's verification session holds the document check's decision: while the session is still open the status stays `processing`, and when the session ended without that decision (canceled, expired, retaken) the status is `failed` with error `session_closed` and no result. A task whose job failed stays `processing` while the job will be tried again, and is `failed` only after its last attempt. The `error` of a failed task is one fixed code: `missing_document`, `download_failed`, `ocr_unavailable`, `extraction_failed`, `face_check_failed`, `image_unreadable`, `evidence_copy_failed`, `evidence_copy_refused`, `session_closed`, `no_document_step`, `no_session`, `persist_failed`, `timed_out`, `abandoned` or `processing_failed`. More codes may be added; read an unknown one as `processing_failed`.",
         "produces": [
           "application/json"
         ],
@@ -3081,7 +3040,19 @@
           "200": {
             "description": "OK",
             "schema": {
-              "$ref": "#/definitions/Envelope"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Envelope"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/requirementsResponseDTO"
+                    }
+                  }
+                }
+              ]
             }
           },
           "400": {
@@ -3104,6 +3075,12 @@
           },
           "404": {
             "description": "Not Found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -3147,7 +3124,19 @@
           "200": {
             "description": "OK",
             "schema": {
-              "$ref": "#/definitions/Envelope"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Envelope"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/requirementsResponseDTO"
+                    }
+                  }
+                }
+              ]
             }
           },
           "400": {
@@ -3174,6 +3163,12 @@
               "$ref": "#/definitions/Envelope"
             }
           },
+          "409": {
+            "description": "Conflict",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
           "500": {
             "description": "Internal Server Error",
             "schema": {
@@ -3196,7 +3191,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Returns the verification verdict for a session, as the site owner's secret key sees it. `status` is a VERDICT, not a lifecycle marker: `success` means the user PASSED. A session that ran to the end of the flow but missed the age threshold is `failed`, with `reason` explaining why. Possible `status` values: `pending`, `in_progress`, `success`, `failed`, `canceled` (single L), `expired`, `pending_tenant_review`, `awaiting_retake`, `retaken`. Linking a portal account (Xident ID) to a passed verification does not change its status: it stays `success`. `external_user_id` echoes the `user_id` supplied at init so the session can be correlated to your own user server-side \u2014 do not correlate on the browser callback, which is unsigned. Requires a server-side credential: a secret key (`sk_live_` or `sk_test_`), an agent key (`ak_live_` or `ak_test_`), or an agent OAuth access token (`xat_`). An agent key or access token needs the `verification:read` scope. A public key gets 403 SECRET_KEY_REQUIRED. A key reads only sessions of its own mode: a test key (`sk_test_`, `ak_test_`) reads test sessions, a live credential reads live sessions, and a token of the other mode answers 404 NOT_FOUND with the same body as an unknown token. This is the ONE tenant-facing shape: identical regardless of caller, and mirrored verbatim into every webhook's `data` field.",
+        "description": "Returns the verification verdict for a session, as the site owner's secret key sees it. `status` is a VERDICT, not a lifecycle marker: `success` means the user PASSED. A session that ran to the end of the flow but missed the age threshold is `failed`, with `reason` explaining why. Possible `status` values: `pending`, `in_progress`, `success`, `failed`, `canceled` (single L), `expired`, `pending_tenant_review`, `awaiting_retake`, `retaken`. Linking a portal account (Xident ID) to a passed verification does not change its status: it stays `success`. `external_user_id` echoes the `user_id` supplied at init so the session can be correlated to your own user server-side \u2014 do not correlate on the browser callback, which is unsigned. Requires a server-side credential: a secret key (`sk_live_` or `sk_test_`), an agent key (`ak_live_` or `ak_test_`), or an agent OAuth access token (`xat_`). An agent key or access token needs the `verification:read` scope. A public key gets 403 SECRET_KEY_REQUIRED. A key reads only sessions of its own mode: a test key (`sk_test_`, `ak_test_`) reads test sessions, a live credential reads live sessions, and a token of the other mode answers 404 NOT_FOUND with the same body as an unknown token. A key also reads only sessions of its own website (the project the key belongs to): a token of another website of the same account answers 404 NOT_FOUND with the same body as an unknown token. A static agent key (`ak_live_` or `ak_test_`) is the private key of its project: a project created with scopes has a public key and an agent key, and no secret key. So the agent key reads every session started with its project's public key. An agent OAuth access token (`xat_`) belongs to the key row its grant created, so it reads only the sessions started under the same grant. A refreshed token keeps the grant; a new consent creates a new grant, and the sessions of the old grant then answer 404 NOT_FOUND to the tokens of the new one. This is the ONE tenant-facing shape: identical regardless of caller, and mirrored verbatim into every webhook's `data` field.",
         "produces": [
           "application/json"
         ],
@@ -3323,7 +3318,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Stores client-side age estimation result on the verification session. On an age verification, a result passes only with verified true, gate equal to the session's age_head, and a confidence at least the session's age_threshold; a result that fails this is refused with 400 AGE_BELOW_THRESHOLD and is not stored. Before that check, an estimated_age outside 0 to 120 is refused with 400 INVALID_AGE and a confidence outside 0 to 1 with 400 INVALID_CONFIDENCE. A session with no stored age check strictness (one created while the setting was not in use) has no age_head and no age_threshold: there gate must be one of the five heads and at least min_age, and the confidence at least that head's floor. A session whose age check moved to the document, or whose stored age check strictness cannot be read, has neither value too, and no result passes for it. An ID verification has no age check: its result is stored without gate or verified being checked; the two range checks above still apply. The measurement fields (inference_run_id, model_sha, threshold_table_id, policy_version, align_id, widget_build, frames, threshold, outcome) are optional and never change the verdict. A measurement value of the wrong type or outside its documented limits is ignored: the request still succeeds and that value is not stored. A missing or ignored inference_run_id is replaced by an ID the server derives from the result, so a retransmission of the same result is stored once.",
+        "description": "Stores client-side age estimation result on the verification session. On an age verification, a result passes only with verified true, gate equal to the session's age_head, and a confidence at least the session's age_threshold; a result that fails this is refused with 400 AGE_BELOW_THRESHOLD and is not stored. When GET /verify/v1/requirements/check returned age_model for the session, a result passes only with that same age_model; otherwise an age_model that is sent must be the sha256 of the own model file of the head in gate, and a result without one is judged as before. A result whose age_model fails this is refused the same way. Before that check, an estimated_age outside 0 to 120 is refused with 400 INVALID_AGE and a confidence outside 0 to 1 with 400 INVALID_CONFIDENCE. A session with no stored age check strictness (one created while the setting was not in use) has no age_head and no age_threshold: there gate must be one of the five heads and at least min_age, and the confidence at least that head's floor. A session whose age check moved to the document, or whose stored age check strictness cannot be read, has neither value too, and no result passes for it. An ID verification has no age check: its result is stored without gate or verified being checked; the two range checks above still apply. The measurement fields (inference_run_id, model_sha, threshold_table_id, policy_version, align_id, widget_build, frames, threshold, outcome) are optional and never change the verdict. A measurement value of the wrong type or outside its documented limits is ignored: the request still succeeds and that value is not stored. A missing or ignored inference_run_id is replaced by an ID the server derives from the result, so a retransmission of the same result is stored once.",
         "consumes": [
           "application/json"
         ],
@@ -3469,7 +3464,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Erases every stored file of a verification session: the document photos, selfies and tilt video of every document attempt, every stored version. It also erases the files of every retake session created from this session that exists when the call runs (not the session it was retaken from); a retake created after the call keeps its own new uploads until a later call erases them. Answers `deleted: true` only when a listing of the storage finds nothing left, also when the session never stored a file. Requires a secret key (`sk_live_` or `sk_test_`); a public key gets 403 SECRET_KEY_REQUIRED, an agent key or token 403 AGENT_KEY_FORBIDDEN, and a key reaches only sessions of its own mode (404 otherwise). 503: storage is not reachable, or files are still listed; retry. A file uploaded after this call with an upload link issued before it (links last 15 minutes) is deleted within 24 hours of the upload link's creation. This call does not end the session: if the person declined, end the session first (`PATCH /verify/v1/sessions/{id}/complete` with status `canceled`), because an open session can still receive uploads; those are also deleted within 24 hours of their upload link's creation. A session whose document is still being checked or waiting for a review when its files are deleted never passes: where it would have passed, it fails with reason `files_erased` and keeps no face template. The same holds for a document submitted to the session after this call. The verification result and the face template are not files and are not deleted here.",
+        "description": "Erases every stored file of a verification session: the document photos, selfies and tilt video of every document attempt, every stored version. It also erases the files of every retake session created from this session that exists when the call runs (not the session it was retaken from); a retake created after the call keeps its own new uploads until a later call erases them. Answers `deleted: true` only when a listing of the storage finds nothing left, also when the session never stored a file. Requires a secret key (`sk_live_` or `sk_test_`); a public key gets 403 SECRET_KEY_REQUIRED, an agent key or token 403 AGENT_KEY_FORBIDDEN, and a key reaches only sessions of its own mode and its own website (404 otherwise, the same body as an unknown session). 503: storage is not reachable, or files are still listed; retry. A file uploaded after this call with an upload link issued before it (links last 15 minutes) is deleted within 24 hours of the upload link's creation. This call does not end the session: if the person declined, end the session first (`PATCH /verify/v1/sessions/{id}/complete` with status `canceled`), because an open session can still receive uploads; those are also deleted within 24 hours of their upload link's creation. A session whose document is still being checked or waiting for a review when its files are deleted never passes: where it would have passed, it fails with reason `files_erased` and keeps no face template. The same holds for a document submitted to the session after this call. The verification result and the face template are not files and are not deleted here.",
         "produces": [
           "application/json"
         ],
@@ -3828,7 +3823,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Starts a new attempt linked to the given session: returns a new session token in the same retake chain, and the widget restarts capture against it. Refused with 409 RETAKE_NOT_ALLOWED when the session's status is success, canceled or retaken; when it is a test session; when the tenant's current plan has no document path and the session has a document step, mandatory or optional (a retake runs exactly the checks of the session it retakes, never a shorter list); or, once the age check strictness is in use, when the session has no stored age check strictness (created before that setting, or its details deleted after 90 days) and can pass without a document, through a camera age check, the optional document fallback or a wallet; every other status can be retaken. A retake keeps the age check strictness and age-model head of the session it retakes, even if the tenant changed the setting since. Refused with 409 RETAKE_LIMIT_EXCEEDED after 3 retakes in one chain. Answers 500 when the server cannot read the tenant's plan; the retake can be tried again.",
+        "description": "Starts a new attempt linked to the given session: returns a new session token in the same retake chain, and the widget restarts capture against it. Refused with 409 RETAKE_NOT_ALLOWED when the session's status is success, canceled, retaken or expired; when it is a test session; when the tenant's current plan has no document path and the session has a document step, mandatory or optional (a retake runs exactly the checks of the session it retakes, never a shorter list); or, once the age check strictness is in use, when the session has no stored age check strictness (created before that setting, or its details deleted after 90 days) and can pass without a document, through a camera age check, the optional document fallback or a wallet; every other status can be retaken. A retake keeps the age check strictness and age-model head of the session it retakes, even if the tenant changed the setting since. Refused with 409 RETAKE_LIMIT_EXCEEDED after 3 retakes in one chain. Answers 500 when the server cannot read the tenant's plan; the retake can be tried again.",
         "consumes": [
           "application/json"
         ],
@@ -3898,7 +3893,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Returns the widget-facing verdict for a session \u2014 no per-check detail, no age gate, no document/country data, and a masked failure reason. `status` uses the same public vocabulary as /verify/v1/result/{token}: `pending`, `in_progress`, `success`, `failed`, `canceled` (single L), `expired`, `pending_tenant_review`, `awaiting_retake`, `retaken`. Linking a portal account to a passed verification does not change its status: it stays `success`. This is the ONE subject-facing shape: it does not vary by which key type authenticated the request (public or secret both get it), because a credential-dependent response shape is exactly what this endpoint is designed NOT to have. A key reads only sessions of its own mode (`pk_test_` and `sk_test_` read test sessions, `pk_live_` and `sk_live_` live sessions); a token of the other mode answers 404 NOT_FOUND, the same body as an unknown token.",
+        "description": "Returns the widget-facing verdict for a session \u2014 no per-check detail, no age gate, no document/country data, and a masked failure reason. `status` uses the same public vocabulary as /verify/v1/result/{token}: `pending`, `in_progress`, `success`, `failed`, `canceled` (single L), `expired`, `pending_tenant_review`, `awaiting_retake`, `retaken`. Linking a portal account to a passed verification does not change its status: it stays `success`. This is the ONE subject-facing shape: it does not vary by which key type authenticated the request (public or secret both get it), because a credential-dependent response shape is exactly what this endpoint is designed NOT to have. A key reads only sessions of its own mode (`pk_test_` and `sk_test_` read test sessions, `pk_live_` and `sk_live_` live sessions); a token of the other mode answers 404 NOT_FOUND, the same body as an unknown token. A key also reads only sessions of its own website (the project the key belongs to): a token of another website of the same account answers 404 NOT_FOUND with the same body as an unknown token.",
         "produces": [
           "application/json"
         ],
@@ -4027,6 +4022,12 @@
               "$ref": "#/definitions/Envelope"
             }
           },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
           "500": {
             "description": "Internal Server Error",
             "schema": {
@@ -4043,7 +4044,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Returns all API keys for the authenticated tenant.",
+        "description": "Returns the API key that made the request, as a list of one: the key of its own website (project). It never lists the keys of the account's other websites. The answer carries no key: a key is shown once, when its project is created.",
         "produces": [
           "application/json"
         ],
@@ -4060,6 +4061,12 @@
           },
           "401": {
             "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -4083,57 +4090,33 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Creates a new API key for the authenticated tenant.",
-        "consumes": [
-          "application/json"
-        ],
+        "description": "Always answers 403 WEBSITE_KEY_CANNOT_CREATE_WEBSITE. An API key belongs to one website (one project), and a website's key cannot create another website or its keys. Create a project, which comes with its own keys, in the dashboard.",
         "produces": [
           "application/json"
         ],
         "tags": [
           "SDK"
         ],
-        "summary": "Create API key",
-        "parameters": [
-          {
-            "description": "API key creation request",
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/CreateAPIKeyRequestDTO"
-            }
-          },
-          {
-            "$ref": "#/parameters/XApiVersion"
-          }
-        ],
+        "summary": "Create API key (refused)",
         "responses": {
-          "201": {
-            "description": "Created",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
           "401": {
             "description": "Unauthorized",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
           },
-          "500": {
-            "description": "Internal Server Error",
+          "403": {
+            "description": "Forbidden",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/parameters/XApiVersion"
+          }
+        ]
       }
     },
     "/verify/v1/tokens/{id}": {
@@ -4143,7 +4126,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Returns a single API key by its ID.",
+        "description": "Returns the API key with this ID when it is the key that made the request. Any other ID, also the ID of another website (project) of the same account, answers 404 NOT_FOUND with the same body as an ID that does not exist.",
         "produces": [
           "application/json"
         ],
@@ -4196,7 +4179,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Deactivates an API key by its ID. The key is not physically deleted.",
+        "description": "Deactivates the API key with this ID when it is the key that made the request. The key is not physically deleted. The public key (pk_) of the same website is deactivated with it, so the website's verification widget stops working too. Any other ID, also the ID of another website (project) of the same account, answers 404 NOT_FOUND with the same body as an ID that does not exist, and nothing is changed.",
         "produces": [
           "application/json"
         ],
@@ -4226,6 +4209,12 @@
               "$ref": "#/definitions/Envelope"
             }
           },
+          "404": {
+            "description": "Not Found",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
           "500": {
             "description": "Internal Server Error",
             "schema": {
@@ -4243,7 +4232,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Issues a verification token for the authenticated account's verified age bracket. The embedding site can later use this token to check the user's age without re-verification. age_bracket is 12 to 25 and is rounded up to the next of 12, 15, 18, 21 or 25 (400 INVALID_MIN_AGE otherwise); the token holds that band, and is issued only when the account's age from its government-document date of birth reaches it (403 otherwise). Requires account JWT via X-Account-Token header and API key context.",
+        "description": "Issues a verification token for the authenticated account's verified age bracket. The embedding site can later use this token to check the user's age without re-verification. age_bracket is 12 to 25 and is rounded up to the next of 12, 15, 18, 21 or 25 (400 INVALID_MIN_AGE otherwise); the token holds that band, and is issued only when the account's age from its government-document date of birth reaches it (403 otherwise). The token belongs to the website (the project) of the key that issues it: only a key of that website accepts it at /verification-tokens/verify and revokes it at /verification-tokens/revoke. A test key (pk_test_, sk_test_, ak_test_) gets 403 TEST_KEY_FORBIDDEN, because a test key cannot check a token. Requires account JWT via X-Account-Token header and API key context.",
         "consumes": [
           "application/json"
         ],
@@ -4299,6 +4288,12 @@
               "$ref": "#/definitions/Envelope"
             }
           },
+          "403": {
+            "description": "Forbidden",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
           "500": {
             "description": "Internal Server Error",
             "schema": {
@@ -4316,7 +4311,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Revokes an active verification token so it can no longer be used for age checks. The token must belong to the authenticated account. Requires account JWT via X-Account-Token header.",
+        "description": "Revokes an active verification token so it can no longer be used for age checks. The token must belong to the authenticated account AND to the website (the project) of the key that asks, the website that issued it. Any other token answers 404 NOT_FOUND with the same body as an unknown token. Requires account JWT via X-Account-Token header and API key context.",
         "consumes": [
           "application/json"
         ],
@@ -4382,7 +4377,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Validates a verification token and returns whether it is valid, the age bracket, verification method, and expiration. Invalid, expired, or revoked tokens return valid=false without error, and so does a token whose band the account's age, from its government-document date of birth, no longer reaches. Requires API key auth.",
+        "description": "Validates a verification token and returns whether it is valid, the age bracket, verification method, and expiration. Invalid, expired, or revoked tokens return valid=false without error, and so does a token whose band the account's age, from its government-document date of birth, no longer reaches. A token issued through a key of another website (another project) also returns valid=false, like an unknown token. Requires API key auth. A test key (pk_test_, sk_test_, ak_test_) gets 403 TEST_KEY_FORBIDDEN.",
         "consumes": [
           "application/json"
         ],
@@ -4428,6 +4423,12 @@
           },
           "400": {
             "description": "Bad Request",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -4650,6 +4651,10 @@
     "AgeEstimationResultDTO": {
       "type": "object",
       "properties": {
+        "age_model": {
+          "description": "sha256 (64 lowercase hex characters) of the age model file the widget loaded; when GET /verify/v1/requirements/check returned age_model for this session, required for a pass and equal to that age_model; otherwise optional, and when sent it must be the sha256 of the own model file of the head in gate",
+          "type": "string"
+        },
         "align_id": {
           "description": "face alignment version the frames went through",
           "type": "string",
@@ -4671,13 +4676,13 @@
           "type": "integer"
         },
         "frames": {
-          "description": "frames the score is averaged over",
+          "description": "frames the widget scored; confidence is the lowest frame score",
           "type": "integer",
           "maximum": 1000,
           "minimum": 0
         },
         "gate": {
-          "description": "the age-model head (12, 15, 18, 21 or 25) the widget checked the face with; required for a pass, and equal to the age_head that GET /verify/v1/requirements/check returned for this session (for example 21 on an 18 site at the Normal level); for a session with no stored age check strictness, a head at or above the session's minimum age",
+          "description": "the age-model head (12, 15, 18, 21 or 25) the widget checked the face with; required for a pass, and equal to the age_head that GET /verify/v1/requirements/check returned for this session (it can be above the minimum age: an 18 site gets head 21 or 25, depending on the age model); for a session with no stored age check strictness, a head at or above the session's minimum age",
           "type": "integer"
         },
         "inference_run_id": {
@@ -4732,6 +4737,7 @@
       "type": "object",
       "properties": {
         "gate": {
+          "description": "the minimum age of this session, as stored (12 to 25), whatever completed it. An ID document or a Xident account's document date of birth is checked at it exactly; the camera check starts from the next of 12, 15, 18, 21 or 25 at or above it, and the strictness setting and country rules can select an older model age",
           "type": "integer"
         },
         "passed": {
@@ -4808,26 +4814,6 @@
             "failed",
             "canceled"
           ]
-        }
-      }
-    },
-    "CreateAPIKeyRequestDTO": {
-      "type": "object",
-      "required": [
-        "name"
-      ],
-      "properties": {
-        "callback_url": {
-          "type": "string"
-        },
-        "expires_at": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "rule_id": {
-          "type": "integer"
         }
       }
     },
@@ -5065,6 +5051,10 @@
         "age_head": {
           "description": "the age-model head (12, 15, 18, 21 or 25) the browser age check must use, as GET /verify/v1/requirements/check returns it; absent when the server stored no head for the session (for example an ID verification, or a session whose age check moved to the document)",
           "type": "integer"
+        },
+        "age_model": {
+          "description": "the sha256 (64 lowercase hex characters) of the age model file the browser age check must load, as GET /verify/v1/requirements/check returns it; present only with age_head, and only when the session names a model file; absent means the head's own file",
+          "type": "string"
         },
         "age_threshold": {
           "description": "the lowest confidence that passes the browser age check of this session, above 0 and at most 1, as GET /verify/v1/requirements/check returns it; present exactly when age_head is present",
@@ -6024,7 +6014,7 @@
       "type": "object",
       "properties": {
         "bracket": {
-          "description": "the age bracket the account had already proven",
+          "description": "the minimum age this account proved for this session",
           "type": "integer"
         },
         "status": {
@@ -6161,7 +6151,7 @@
           "type": "string"
         },
         "min_age": {
-          "description": "required for age_verification, the default purpose: 12 to 25, rounded up to the next of 12, 15, 18, 21 or 25 (19 is enforced as 21); id_verification takes none (omit it or send 0)",
+          "description": "optional for a website in Auto Mode (a content category), where Xident uses the minimum age of the local rule in the visitor's country and a min_age you send can only raise it; required otherwise for age_verification, the default purpose: 12 to 25; an ID document is checked at it exactly; the camera check starts from the next of 12, 15, 18, 21 or 25 at or above it, and the strictness setting and country rules can select an older model age; id_verification takes none (omit it or send 0); Xident recommends Auto Mode without min_age",
           "type": "integer",
           "maximum": 25,
           "minimum": 0
@@ -6266,6 +6256,121 @@
         },
         "session_id": {
           "description": "Accepted for older clients and ignored. Registration links no verification session.",
+          "type": "string"
+        }
+      }
+    },
+    "requirementsResponseDTO": {
+      "type": "object",
+      "properties": {
+        "age_head": {
+          "description": "the age-model head (12, 15, 18, 21 or 25) the browser age check of this session must use; it can be above min_age (an 18 site gets head 21 or 25, depending on the age model); a result sent to PATCH /verify/v1/sessions/{id}/age-estimation passes only with gate equal to it; absent when the session has no stored age check strictness (for example an ID verification, or a session whose age check moved to the document)",
+          "type": "integer"
+        },
+        "age_model": {
+          "description": "the sha256 (64 lowercase hex characters) of the age model file the browser age check must load; a result sent to PATCH /verify/v1/sessions/{id}/age-estimation passes only with age_model equal to it; present only with age_head, and only when the session names a model file; absent means the head's own file",
+          "type": "string"
+        },
+        "age_threshold": {
+          "description": "the lowest confidence that passes the browser age check of this session, above 0 and at most 1; a result sent to PATCH /verify/v1/sessions/{id}/age-estimation passes only with a confidence at least this value; present exactly when age_head is present",
+          "type": "number"
+        },
+        "already_verified": {
+          "description": "not in use: always false, so it is never sent",
+          "type": "boolean"
+        },
+        "auto_mode": {
+          "description": "true when the website is in Auto Mode (it has a content category), where the rules of the visitor's country apply; absent otherwise",
+          "type": "boolean"
+        },
+        "challenge_age": {
+          "description": "Auto Mode only: the challenge age of the rule that matched the visitor's country; with verification_mode auto it can raise the age-model head of the camera age check, and age_head already includes it; absent when the rule sets none",
+          "type": "integer"
+        },
+        "content_category": {
+          "description": "Auto Mode only: the website's content category, for example adult, gambling or social_media",
+          "type": "string"
+        },
+        "country": {
+          "description": "the country Xident resolved for this request, as an ISO 3166-1 alpha-2 code: the country of the request's IP address or, when the IP address gives none, Xident's default country if one is configured; empty when neither exists",
+          "type": "string"
+        },
+        "country_name": {
+          "description": "the name of that country in Xident's country list; absent when country is empty or not in that list",
+          "type": "string"
+        },
+        "document_types": {
+          "description": "the document types the country of the request accepts, among passport, id_card and drivers_license; [] when it accepts none; absent when the list is not available, and the widget then offers all three",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "is_override": {
+          "description": "true when a rule for this country replaced the website's own regime (in Auto Mode: when a rule for the country, or for the US state, matched)",
+          "type": "boolean"
+        },
+        "is_portal": {
+          "description": "true when the session belongs to Xident's own user portal; absent otherwise",
+          "type": "boolean"
+        },
+        "locale": {
+          "description": "the widget's default language for this session: the init token's locale reduced to a language the widget supports (de-AT becomes de; pt-BR is kept), or en when the locale is empty or not supported; always present",
+          "type": "string"
+        },
+        "logo_url": {
+          "description": "the URL of the website's logo, shown on the widget's welcome screen; absent when none is set",
+          "type": "string"
+        },
+        "max_attempts": {
+          "description": "the maximum number of verification attempts set for the website",
+          "type": "integer"
+        },
+        "methods": {
+          "description": "the verification steps this session requires, by name, for example liveness, age (the camera age check), ocr_fallback (a document check offered when the camera age check does not pass), ocr (a document check that is always required) and face (the document photo is compared with the person's face)",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "min_age": {
+          "description": "the session's minimum age, rounded up to the next age band (12, 15, 18, 21 or 25); a document is checked at the exact minimum age; 0 for an ID verification",
+          "type": "integer"
+        },
+        "mode": {
+          "description": "test for a session created with a test key (the widget then shows its test screen, with no camera); absent for a live session",
+          "type": "string"
+        },
+        "ocr_mandatory": {
+          "description": "Auto Mode only: true when the rule that matched the visitor's country, or else the content category, marks a document as mandatory, or when the website's age check setting could not be applied and a document check replaced this session's camera age check; methods lists the steps the session runs, and a country rule with its own list of steps keeps that list even when this is true; absent otherwise",
+          "type": "boolean"
+        },
+        "optical_video_seconds": {
+          "description": "how many seconds the widget records the document video for; absent when the server has no value to send, and the widget then uses its own default",
+          "type": "integer"
+        },
+        "purpose": {
+          "description": "id_verification for an identity verification; absent for an age verification, the default",
+          "type": "string"
+        },
+        "regime": {
+          "description": "the verification regime that applies to this request: none, very_low, low, medium, high or very_high",
+          "type": "string"
+        },
+        "remaining_attempts": {
+          "description": "max_attempts minus the retakes before this session in its retake chain, at least 0; informational, the server allows at most 3 retakes per chain and a new session starts a new chain",
+          "type": "integer"
+        },
+        "rule_name": {
+          "description": "the name of the website's verification rule; in Auto Mode, the website's content category",
+          "type": "string"
+        },
+        "session_id": {
+          "description": "the token of the session this call created (xtk_ followed by 32 hex characters)",
+          "type": "string"
+        },
+        "theme": {
+          "description": "the widget's default theme for this session: light, dark or system, from the init token's theme, or system when it is empty or not one of these; always present",
           "type": "string"
         }
       }
