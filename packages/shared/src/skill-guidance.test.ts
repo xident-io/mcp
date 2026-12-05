@@ -14,6 +14,7 @@ const skillDir = join(root, "plugin", "skills", "xident-verification");
 const skill = readFileSync(join(skillDir, "SKILL.md"), "utf8");
 const webhooks = readFileSync(join(skillDir, "references", "webhooks.md"), "utf8");
 const integration = readFileSync(join(skillDir, "references", "integration.md"), "utf8");
+const errors = readFileSync(join(skillDir, "references", "errors.md"), "utf8");
 
 describe("plugin skill access rule", () => {
   it("no longer grants on verified alone", () => {
@@ -36,5 +37,40 @@ describe("plugin skill access rule", () => {
       expect(text).toContain("external_user_id");
       expect(text).toContain("checks.age.gate");
     }
+  });
+});
+
+/**
+ * The skill recommends Auto Mode without min_age. A token made that way is
+ * refused with 409 MIN_AGE_REQUIRED when the website loses its content
+ * category during the token's 10 minutes (api requirements.go,
+ * errMinAgeRequired, answered by respondCreateSessionError on both
+ * GET /verify/v1/requirements/check and GET /verify/v1/requirements). These
+ * checks keep that answer in the error table and next to the advice.
+ */
+describe("plugin skill: 409 MIN_AGE_REQUIRED", () => {
+  it("errors.md has a 409 MIN_AGE_REQUIRED row in the HTTP errors table", () => {
+    const table = errors.slice(errors.indexOf("## HTTP errors"));
+    const row = table.split("\n").find((line) => line.startsWith("| 409 | `MIN_AGE_REQUIRED` |"));
+    expect(row, "row missing").toBeDefined();
+    for (const phrase of [
+      "GET /verify/v1/requirements/check",
+      "GET /verify/v1/requirements`",
+      "without `min_age`",
+      "content category",
+      "10 minutes",
+      "No session is created",
+      "new init token with `min_age`",
+    ]) {
+      expect(row, phrase).toContain(phrase);
+    }
+  });
+
+  it("SKILL.md names it in the min_age paragraph that recommends Auto Mode", () => {
+    const paragraph = skill.split(/\n\s*\n/).map((p) => p.replace(/\s+/g, " "))
+      .find((p) => p.includes("Xident recommends Auto Mode without `min_age`"));
+    expect(paragraph).toBeDefined();
+    expect(paragraph).toContain("409 `MIN_AGE_REQUIRED`");
+    expect(paragraph).toContain("create a new token with `min_age`");
   });
 });

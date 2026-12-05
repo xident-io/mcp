@@ -34,6 +34,7 @@ a non-retryable failure and check the changelog.
 | 402 | `BUDGET_EXCEEDED` | Account hit a self-imposed spend budget | Raise or remove it in billing settings |
 | 402 | `TENANT_SUSPENDED` | Account suspended, usually non-payment | Resolve billing |
 | 404 | — | No such token for this tenant | Tokens are single-tenant and expire |
+| 409 | `MIN_AGE_REQUIRED` | Not from init: from the call that creates the session from the init token (`GET /verify/v1/requirements/check`, which the widget makes, or `GET /verify/v1/requirements` with a server key). The token was made without `min_age` while the website was in Auto Mode, and the website lost its content category during the token's 10 minutes. No session is created | Create a new init token with `min_age` (12 to 25) and send the person to its `verify_url`. Retrying the same token does not help while the website has no content category |
 | 422 | `IDEMPOTENCY_KEY_MISMATCH` | An `Idempotency-Key` reused with a different body | Use a new key for a different request |
 | 429 | — | Rate limited | Back off; honour `Retry-After` |
 | 5xx | — | Server-side | Retry with exponential backoff |

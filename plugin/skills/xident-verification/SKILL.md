@@ -63,6 +63,9 @@ Required fields:
   the website's own saved minimum age, and a `min_age` you send, so a `min_age`
   you send can only raise it. Xident recommends Auto Mode without `min_age`. Without Auto
   Mode a missing `min_age` is refused with `INVALID_MIN_AGE`.
+  If the website loses its content category while a token without `min_age` is
+  still valid (10 minutes), the widget gets 409 `MIN_AGE_REQUIRED` and no session
+  is created: create a new token with `min_age`.
 
 Optional fields: `purpose` (`age_verification` default, or `id_verification`,
 which always needs a document and a face match and takes no `min_age`),
