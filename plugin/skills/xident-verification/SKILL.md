@@ -56,10 +56,12 @@ Required fields:
 - `min_age`, for `age_verification` (the default): a whole number from 12 to 25,
   unless the website uses Auto Mode (a content category). Xident stores it
   exactly: an ID document is checked at that age, and the camera check starts
-  from the next of 12, 15, 18, 21 or 25 at or above it. So 19 is checked at 19
+  from the next of 12, 15, 18, 21 or 25 at or above it; the strictness setting and
+  country rules can make it use an older model age. So 19 is checked at 19
   on a document and from 21 on the camera. In Auto Mode you may leave it out:
-  the local rule of the visitor's country decides, and a `min_age` you send can
-  only raise it. Xident recommends Auto Mode without `min_age`. Without Auto
+  the session then uses the highest of three ages: the visitor's country rule,
+  the website's own saved minimum age, and a `min_age` you send, so a `min_age`
+  you send can only raise it. Xident recommends Auto Mode without `min_age`. Without Auto
   Mode a missing `min_age` is refused with `INVALID_MIN_AGE`.
 
 Optional fields: `purpose` (`age_verification` default, or `id_verification`,
@@ -168,6 +170,14 @@ const granted =
   Number.isInteger(gate) && gate >= REQUIRED_MIN_AGE &&
   result.test !== true;                            // a test-key verdict grants nothing
 ```
+
+**In Auto Mode the gate differs per country.** The session age is the highest
+of three: the visitor's country rule, the website's own saved minimum age, and
+a `min_age` sent in init. A fixed `REQUIRED_MIN_AGE` above a country's age
+refuses visitors from that country whom the session passed. It never lets one
+through. So in Auto Mode, set `REQUIRED_MIN_AGE` to the lowest age your backend
+itself accepts, or compare the gate with your own rule for the visitor's
+country.
 
 The other `checks` are for your logs and support tooling, not for recomputing
 the decision. The MCP result tools apply these checks when you pass

@@ -20,9 +20,11 @@ export const MIN_AGE_CEILING = 25;
 export const MIN_AGE_DESCRIPTION =
   "For age_verification: a whole number from 12 to 25. Xident stores it exactly: an ID document is " +
   "checked at that age, and the camera check starts from the next of 12, 15, 18, 21 or 25 at or above " +
-  "it. So 19 is checked at 19 on a document and from 21 on the camera. Leave it out only when the " +
-  "website uses Auto Mode (a content category): the local rule of the visitor's country then decides, " +
-  "and a min_age you send can only raise it. Without Auto Mode a missing min_age is refused with " +
+  "it. So 19 is checked at 19 on a document and from 21 on the camera. The strictness setting and " +
+  "country rules can make the camera check use an older model age. Leave it out only when the website " +
+  "uses Auto Mode (a content category): the session then uses the highest of three ages, the " +
+  "visitor's country rule, the website's own saved minimum age and a min_age you send, so a min_age " +
+  "you send can only raise it. Without Auto Mode a missing min_age is refused with " +
   "INVALID_MIN_AGE. An id_verification takes no age: leave it out or send 0. Any other value is " +
   "refused with INVALID_MIN_AGE. Xident recommends Auto Mode without min_age.";
 

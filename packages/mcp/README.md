@@ -47,10 +47,12 @@ identifier for the person being verified) and `idempotency_key`. For
 `age_verification` (the default) it also needs `min_age`, a whole number from
 12 to 25, unless the website uses Auto Mode (a content category). Xident stores
 `min_age` exactly: an ID document is checked at that age, and the camera check
-starts from the next of 12, 15, 18, 21 or 25 at or above it. So 19 is checked
+starts from the next of 12, 15, 18, 21 or 25 at or above it; the strictness setting and
+country rules can make it use an older model age. So 19 is checked
 at 19 on a document and from 21 on the camera. In Auto Mode you may leave
-`min_age` out: the local rule of the visitor's country decides, and a
-`min_age` you send can only raise it. Xident recommends Auto Mode without
+`min_age` out: the session then uses the highest of three ages: the visitor's country rule,
+the website's own saved minimum age, and a `min_age` you send, so a `min_age`
+you send can only raise it. Xident recommends Auto Mode without
 `min_age`. An `id_verification` takes no `min_age` (leave it out or send 0) and
 cannot use `verification_mode: facial`. The tool refuses these mistakes before
 calling the API, with the same error code the API would send

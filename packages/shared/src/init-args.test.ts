@@ -58,6 +58,12 @@ describe("checkInitArgs", () => {
     expect(MIN_AGE_DESCRIPTION).toContain("12 to 25");
     expect(MIN_AGE_DESCRIPTION).toContain("19 is checked at 19 on a document and from 21 on the camera");
     expect(MIN_AGE_DESCRIPTION).toContain("Auto Mode");
+    // The exact Auto Mode rule (step 3 mutations M12, M20 survived a bare "Auto Mode" check).
+    expect(MIN_AGE_DESCRIPTION).toContain(
+      "Leave it out only when the website uses Auto Mode (a content category): the session then uses " +
+      "the highest of three ages, the visitor's country rule, the website's own saved minimum age and a " +
+      "min_age you send, so a min_age you send can only raise it.");
+    expect(MIN_AGE_DESCRIPTION).toContain("Without Auto Mode a missing min_age is refused with INVALID_MIN_AGE.");
     expect(MIN_AGE_DESCRIPTION).toContain("id_verification takes no age");
     expect(MIN_AGE_DESCRIPTION).not.toMatch(/enforced as|rounds it up|rounded up/);
   });
