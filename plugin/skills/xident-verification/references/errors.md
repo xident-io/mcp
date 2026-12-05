@@ -27,13 +27,15 @@ a non-retryable failure and check the changelog.
 | 400 | `MISSING_USER_ID` | init sent no `user_id` | Send your own identifier for the person |
 | 400 | `INVALID_MIN_AGE` | `min_age` outside 12 to 25, a non-zero value on an `id_verification`, or no `min_age` on a website that is not in Auto Mode | Send 12 to 25 for `age_verification`, or use Auto Mode and leave it out; leave it out (or send 0) for `id_verification` |
 | 400 | `INVALID_VERIFICATION_MODE` | Unknown mode, or `facial` with `id_verification` | Use `auto` or `document` for an ID verification |
+| 400 | `NO_RULE` | Not from init: from the same session call as `MIN_AGE_REQUIRED`. The website has neither a content category nor a rule. It is sent before the token is read, so every token gets it, with or without `min_age`. No session is created, and the widget shows the code with no retry | Set a content category (Auto Mode) or a rule for the website again in the dashboard. Retrying does not help until then |
 | 401 | — | Missing, malformed, or revoked key | Check the credential |
 | 403 | `SECRET_KEY_REQUIRED` | init called with a public key (`pk_`) | Call init from your server with a server key (`sk_` or `ak_`) |
 | 403 | `INSUFFICIENT_SCOPE` | Credential not authorized for this call | Scopes are fixed at issue time; use a key that has it |
 | 402 | `ALLOWANCE_EXHAUSTED` | Included volume used up | Buy a pack or change tier — a human, in billing settings |
 | 402 | `BUDGET_EXCEEDED` | Account hit a self-imposed spend budget | Raise or remove it in billing settings |
-| 402 | `TENANT_SUSPENDED` | Account suspended, usually non-payment | Resolve billing |
+| 402 | `PAYMENT_REQUIRED` | Account suspended. The API sends this code only for a suspended account | A human contacts support@xident.io to restore the account. Retrying does not help |
 | 404 | — | No such token for this tenant | Tokens are single-tenant and expire |
+| 409 | `MIN_AGE_REQUIRED` | Not from init: from the call that creates the session from the init token (`GET /verify/v1/requirements/check`, which the widget makes, or `GET /verify/v1/requirements` with a server key). An age verification token was made without `min_age` while the website was in Auto Mode, and the website lost its content category during the token's 10 minutes but still has a manual rule. No session is created. The widget shows the code to the person and offers no retry; its "Return to site" button sends them to your `callback_url` with `status=canceled` and no `token`, so your backend sees that callback or nothing | On a callback with `status=canceled` and no `token`, create a new init token with `min_age` (12 to 25) and send the person to its `verify_url`. Retrying the same token does not help while the website has no content category |
 | 422 | `IDEMPOTENCY_KEY_MISMATCH` | An `Idempotency-Key` reused with a different body | Use a new key for a different request |
 | 429 | — | Rate limited | Back off; honour `Retry-After` |
 | 5xx | — | Server-side | Retry with exponential backoff |

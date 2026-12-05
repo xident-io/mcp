@@ -21,8 +21,8 @@ const GUIDANCE: Record<string, { fix: string; retryable: boolean }> = {
     fix: "This credential is not authorized for this operation. Scopes are granted when the key is created or the client is authorized; they cannot be widened at call time.",
     retryable: false,
   },
-  TENANT_SUSPENDED: {
-    fix: "The account is suspended, usually for non-payment. A human must resolve it in billing settings.",
+  PAYMENT_REQUIRED: {
+    fix: "The account is suspended (the API sends this code only for a suspended account). A human must contact support@xident.io to restore it. Retrying does not help.",
     retryable: false,
   },
   SECRET_KEY_REQUIRED: {
