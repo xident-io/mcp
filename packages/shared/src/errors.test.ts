@@ -21,6 +21,15 @@ describe("toAgentError", () => {
     expect(toAgentError(400, {}).retryable).toBe(false);
   });
 
+  it("gives a suspended account (402 PAYMENT_REQUIRED, api middleware/billing.go) the support remedy", () => {
+    const e = toAgentError(402, { error: { code: "PAYMENT_REQUIRED", message: "Your account is suspended." } });
+    expect(e.code).toBe("PAYMENT_REQUIRED");
+    expect(e.retryable).toBe(false);
+    expect(e.fix).toBe(
+      "The account is suspended (the API sends this code only for a suspended account). A human must contact support@xident.io to restore it. Retrying does not help.",
+    );
+  });
+
   it("reads a nested error object", () => {
     expect(toAgentError(403, { error: { code: "INSUFFICIENT_SCOPE", message: "nope" } }).code)
       .toBe("INSUFFICIENT_SCOPE");

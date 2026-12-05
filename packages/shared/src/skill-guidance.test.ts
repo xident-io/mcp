@@ -41,36 +41,74 @@ describe("plugin skill access rule", () => {
 });
 
 /**
- * The skill recommends Auto Mode without min_age. A token made that way is
- * refused with 409 MIN_AGE_REQUIRED when the website loses its content
- * category during the token's 10 minutes (api requirements.go,
- * errMinAgeRequired, answered by respondCreateSessionError on both
- * GET /verify/v1/requirements/check and GET /verify/v1/requirements). These
- * checks keep that answer in the error table and next to the advice.
+ * The skill recommends Auto Mode without min_age. An age verification token
+ * made that way is refused with 409 MIN_AGE_REQUIRED when the website loses
+ * its content category during the token's 10 minutes but keeps a manual rule
+ * (api requirements.go: errMinAgeRequired, answered by
+ * respondCreateSessionError on GET /verify/v1/requirements/check and
+ * GET /verify/v1/requirements). With neither category nor rule the engine
+ * answers 400 NO_RULE before the token is read. The widget (verify-react
+ * start-error.ts) shows the code with no retry, and "Return to site" goes to
+ * callback_url with status=canceled and no token. A suspended account gets
+ * 402 PAYMENT_REQUIRED (api middleware/billing.go), never TENANT_SUSPENDED.
+ *
+ * Whole clauses are pinned, not keywords: a step 3 review showed that
+ * keyword checks passed with "loses" turned into "gains", "no session" into
+ * "a session", "(10 minutes)" into "(24 hours)" and similar.
  */
-describe("plugin skill: 409 MIN_AGE_REQUIRED", () => {
-  it("errors.md has a 409 MIN_AGE_REQUIRED row in the HTTP errors table", () => {
-    const table = errors.slice(errors.indexOf("## HTTP errors"));
-    const row = table.split("\n").find((line) => line.startsWith("| 409 | `MIN_AGE_REQUIRED` |"));
+const flatText = (text: string): string => text.replace(/\s+/g, " ");
+const httpRow = (prefix: string): string | undefined =>
+  errors.slice(errors.indexOf("## HTTP errors")).split("\n").find((line) => line.startsWith(prefix));
+
+describe("plugin skill: session-call refusals and the suspension code", () => {
+  it("errors.md: the 409 MIN_AGE_REQUIRED row, clause by clause", () => {
+    const row = httpRow("| 409 | `MIN_AGE_REQUIRED` | ");
     expect(row, "row missing").toBeDefined();
-    for (const phrase of [
-      "GET /verify/v1/requirements/check",
-      "GET /verify/v1/requirements`",
-      "without `min_age`",
-      "content category",
-      "10 minutes",
-      "No session is created",
-      "new init token with `min_age`",
+    for (const clause of [
+      "| 409 | `MIN_AGE_REQUIRED` | Not from init: from the call that creates the session from the init token (`GET /verify/v1/requirements/check`, which the widget makes, or `GET /verify/v1/requirements` with a server key).",
+      " An age verification token was made without `min_age` while the website was in Auto Mode, and the website lost its content category during the token's 10 minutes but still has a manual rule.",
+      " No session is created.",
+      " The widget shows the code to the person and offers no retry; its \"Return to site\" button sends them to your `callback_url` with `status=canceled` and no `token`, so your backend sees that callback or nothing |",
+      "| On a callback with `status=canceled` and no `token`, create a new init token with `min_age` (12 to 25) and send the person to its `verify_url`.",
+      " Retrying the same token does not help while the website has no content category |",
     ]) {
-      expect(row, phrase).toContain(phrase);
+      expect(row, clause).toContain(clause);
     }
   });
 
-  it("SKILL.md names it in the min_age paragraph that recommends Auto Mode", () => {
-    const paragraph = skill.split(/\n\s*\n/).map((p) => p.replace(/\s+/g, " "))
+  it("errors.md: the 400 NO_RULE row, clause by clause", () => {
+    const row = httpRow("| 400 | `NO_RULE` | ");
+    expect(row, "row missing").toBeDefined();
+    for (const clause of [
+      "| 400 | `NO_RULE` | Not from init: from the same session call as `MIN_AGE_REQUIRED`.",
+      " The website has neither a content category nor a rule.",
+      " It is sent before the token is read, so every token gets it, with or without `min_age`.",
+      " No session is created, and the widget shows the code with no retry |",
+      "| Set a content category (Auto Mode) or a rule for the website again in the dashboard.",
+      " Retrying does not help until then |",
+    ]) {
+      expect(row, clause).toContain(clause);
+    }
+  });
+
+  it("errors.md: a suspended account is 402 PAYMENT_REQUIRED, and TENANT_SUSPENDED is gone", () => {
+    expect(httpRow("| 402 | `PAYMENT_REQUIRED` | ")).toBe(
+      "| 402 | `PAYMENT_REQUIRED` | Account suspended. The API sends this code only for a suspended account | A human contacts support@xident.io to restore the account. Retrying does not help |",
+    );
+    expect(errors).not.toContain("TENANT_SUSPENDED");
+  });
+
+  it("SKILL.md: the min_age paragraph that recommends Auto Mode names both refusals, clause by clause", () => {
+    const paragraph = skill.split(/\n\s*\n/).map(flatText)
       .find((p) => p.includes("Xident recommends Auto Mode without `min_age`"));
     expect(paragraph).toBeDefined();
-    expect(paragraph).toContain("409 `MIN_AGE_REQUIRED`");
-    expect(paragraph).toContain("create a new token with `min_age`");
+    for (const clause of [
+      "If the website loses its content category but keeps a manual rule while an age verification token without `min_age` is still valid (10 minutes),",
+      " the widget gets 409 `MIN_AGE_REQUIRED` and no session is created.",
+      " Your backend then sees a callback with `status=canceled` and no `token`, or nothing: create a new token with `min_age`.",
+      " With neither a content category nor a rule, the widget gets 400 `NO_RULE` for any token: set a content category or a rule again in the dashboard.",
+    ]) {
+      expect(paragraph, clause).toContain(clause);
+    }
   });
 });
