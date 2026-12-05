@@ -439,7 +439,6 @@ describe("the bundled spec", () => {
     for (const [method, path] of [
       ["post", "/verify/v1/accounts/reuse"],
       ["get", "/verify/v1/accounts/me"],
-      ["delete", "/verify/v1/accounts/me"],
       ["get", "/verify/v1/accounts/connections"],
       ["post", "/verify/v1/accounts/passkey/register/begin"],
       ["post", "/verify/v1/accounts/passkey/register/finish"],
@@ -544,7 +543,11 @@ describe("bundled spec: the init and requirements rules of api PR #44", () => {
     expect(minAge["maximum"]).toBe(25);
     expect(minAge["minimum"]).toBe(0);
     expect(String(minAge["description"])).toContain("12 to 25");
-    expect(String(minAge["description"])).toContain("19 is enforced as 21");
+    // The band rule as the api states it since the age check levels
+    // ("19 is enforced as 21" before): an ID document is checked at min_age
+    // exactly, the camera check from the next band at or above it.
+    expect(String(minAge["description"])).toContain("an ID document is checked at it exactly");
+    expect(String(minAge["description"])).toContain("the next of 12, 15, 18, 21 or 25 at or above it");
     expect(String(minAge["description"])).toContain("id_verification takes none");
   });
 
@@ -583,5 +586,15 @@ describe("bundled spec: the init and requirements rules of api PR #44", () => {
     ] as const) {
       expect(JSON.stringify(findEndpoint(path, method)), path).not.toContain("$unresolved");
     }
+  });
+});
+
+describe("bundled spec: routes the API removed", () => {
+  it("does not publish DELETE /verify/v1/accounts/me (removed 2026-12-05, api #229)", () => {
+    // The spec is copied from the docs site. A stale copy with a fresh pin
+    // would bring the route back without any other test failing.
+    expect(findEndpoint("/verify/v1/accounts/me", "delete")).toBeNull();
+    // The GET on the same path is still a public route.
+    expect(findEndpoint("/verify/v1/accounts/me", "get")).not.toBeNull();
   });
 });
