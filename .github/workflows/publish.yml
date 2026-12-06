@@ -1,15 +1,43 @@
 name: publish
 
+# Publishes @xident/mcp-shared, @xident/mcp-dev and @xident/mcp to npm on a v*
+# tag, with npm TRUSTED PUBLISHING: npm checks the GitHub Actions identity of
+# this workflow (OIDC) and hands the publish job a token that lives a few
+# minutes. No npm token is stored in GitHub. Plan:
+# plans/npm-trusted-publishing.md in xident-io/projects.
+#
+# One-time setup on npmjs.com, for EACH of the three packages > Settings >
+# Trusted Publisher > GitHub Actions: owner `xident-io`, repository `mcp`,
+# workflow `publish.yml`, no environment, and tick "npm publish" (new
+# configurations allow only staged publishing unless it is ticked). A new
+# configuration expires unless it publishes within 2 days. Every field is
+# case-sensitive and npm only checks them at publish time.
+#
+# Two jobs, so that only the smallest possible job can publish:
+#   build    installs, builds, tests and packs the tarballs. No id-token, so no
+#            install script, build step or test can mint a publish token.
+#   publish  has id-token: write. It installs nothing and restores no cache.
+#            It checks out only .github/scripts (files, no code is run from
+#            the packages), downloads the tarballs and runs
+#            .github/scripts/publish-tarballs.sh, which tests cover.
+#
+# Never give this workflow an npm token again. When the trusted-publishing
+# exchange fails, npm only logs it at verbose level and goes on with any token
+# it finds, so a stored token would hide a broken setup behind a green run.
+# packages/shared/src/release-workflow.test.ts fails if a token comes back,
+# and checks the rest of this file's shape.
+
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -19,7 +47,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r build
 
@@ -29,13 +56,13 @@ jobs:
       # It runs BEFORE publish because an npm version is immutable: publishing
       # 0.1.0 under a v0.2.0 tag is recovered by a version bump, not a fix.
       #
-      # github.ref_name is handed to us by GitHub, so it needs no git history —
+      # github.ref_name is handed to us by GitHub, so it needs no git history:
       # the default shallow, tagless checkout above is enough.
       #
       # The comparison itself lives in packages/shared/src/release-guard.test.ts
       # so the rule is TypeScript under review, not shell. It checks all THREE
-      # manifests: `pnpm publish -r` ships three packages, and a tag matching
-      # one but not the others is a real, silent failure mode.
+      # manifests: three packages are published, and a tag matching one but
+      # not the others is a real, silent failure mode.
       - name: package versions must match the tag
         env:
           XIDENT_RELEASE_VERSION: ${{ github.ref_name }}
@@ -43,16 +70,67 @@ jobs:
 
       - run: pnpm -r test
 
-      # NPM_TOKEN must grant write on the @xident SCOPE, not on a list of
-      # packages. A granular token limited to "only select packages" can never
-      # create a NEW one, and npm reports that as `404 Not Found - PUT`, not
-      # 403 — it refuses to confirm whether the package exists. That 404 cost
-      # two failed runs on 2026-08-10. A classic Automation token also works
-      # and bypasses the account's auth-and-writes 2FA.
-      #
-      # pnpm, never npm: the servers depend on "@xident/mcp-shared":
-      # "workspace:*", and only pnpm rewrites that to a real version on pack.
-      # npm would publish the literal string and every install would fail.
-      - run: pnpm publish -r --access public --no-git-checks
+      # pnpm pack, never npm pack: the servers depend on
+      # "@xident/mcp-shared": "workspace:*", and only pnpm rewrites that to a
+      # real version when it packs. npm would ship the literal string and
+      # every install would fail. The publish job then uploads these exact
+      # tarballs, so it needs no pnpm.
+      - name: Pack
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/tarballs"
+          for p in shared mcp-dev mcp; do
+            (cd "packages/$p" && pnpm pack --pack-destination "$GITHUB_WORKSPACE/tarballs")
+          done
+          ls -l "$GITHUB_WORKSPACE/tarballs"
+
+      - name: Upload tarballs
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarballs
+          path: tarballs/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+          # A full rerun of the workflow uploads again under the same name.
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Actions in this job are pinned to full commit SHAs: this job can
+      # publish, so a moved tag must not change what runs here.
+      - name: Check out the publish script only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: .github/scripts/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Download tarballs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: npm-tarballs
+          path: tarballs
+
+      # Node 24 ships npm 11, which can do trusted publishing (npm 11.5.1 or
+      # newer is required; the script checks). Node 22 ships npm 10. No
+      # registry-url: without it setup-node writes no .npmrc and sets no
+      # placeholder token, so a failed exchange stops with ENEEDAUTH.
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      # npm version check, tarball checks, publish in this order (the shared
+      # package first, because both servers depend on it), skipping a version
+      # already on npm with the same content so a rerun finishes a partial
+      # release, then a provenance check. See the script's header.
+      - name: Publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          PACKAGES: "@xident/mcp-shared @xident/mcp-dev @xident/mcp"
+          RELEASE_VERSION: ${{ github.ref_name }}
+          TARBALL_DIR: tarballs
+        run: bash .github/scripts/publish-tarballs.sh

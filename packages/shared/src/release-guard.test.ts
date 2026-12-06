@@ -4,14 +4,16 @@ import { readFileSync } from "node:fs";
 /**
  * Fails a release whose git tag disagrees with what would actually be published.
  *
- * Same guard the four SDK repos carry, adapted to a workspace: `pnpm publish -r`
- * ships THREE manifests, so a tag matching one of them and not the others is a
- * real and silent failure mode. Checking only this package would let a stale
- * @xident/mcp-dev go out under a tag that looks correct.
+ * Same guard the four SDK repos carry, adapted to a workspace: the release
+ * workflow packs and publishes THREE packages, so a tag matching one of them
+ * and not the others is a real and silent failure mode. Checking only this
+ * package would let a stale @xident/mcp-dev go out under a tag that looks
+ * correct.
  *
  * npm versions are immutable, so the recovery for publishing 0.1.0 under a
  * v0.2.0 tag is a version bump, not a fix — which is why this runs BEFORE
- * `pnpm publish` rather than as a post-release check.
+ * the publish job (.github/workflows/publish.yml) rather than as a
+ * post-release check.
  *
  * The tag is INJECTED via the environment rather than read from git —
  * .github/workflows/publish.yml hands it over as XIDENT_RELEASE_VERSION
