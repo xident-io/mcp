@@ -608,3 +608,25 @@ describe("bundled spec: the SDK passkey add and remove routes (plans/portal-step
     expect(findEndpoint("/verify/v1/accounts/passkey/authenticate/begin", "post")).not.toBeNull();
   });
 });
+
+describe("bundled spec: the register password rule (plans/portal-step-up.md)", () => {
+  // security.ValidatePassword in the API, as the bundled spec states it. A
+  // stale spec, or one with a changed number (6 for 8, 64 for 72, 2 for 3),
+  // fails here, and so does one that makes the password optional again.
+  it("states the whole rule, the empty or missing case and requires the password", () => {
+    const ep = findEndpoint("/verify/v1/accounts/register", "post");
+    expect(ep).not.toBeNull();
+    const description = ep!.description.replace(/\s+/g, " ");
+    expect(description).toContain("A password is required");
+    expect(description).toContain("at least 8 characters and at most 72 bytes");
+    expect(description).toContain("no character more than 3 times in a row");
+    expect(description).toContain("an empty or missing one, answers 400 WEAK_PASSWORD");
+
+    const body = ep!.parameters.find(
+      (p): p is { in: string; schema: { required?: string[]; properties?: Record<string, unknown> } } =>
+        typeof p === "object" && p !== null && (p as { in?: string }).in === "body",
+    );
+    expect(body?.schema.required).toContain("password");
+    expect(body?.schema.properties?.password).toBeDefined();
+  });
+});
