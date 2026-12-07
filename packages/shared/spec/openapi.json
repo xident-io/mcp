@@ -1435,129 +1435,6 @@
         }
       }
     },
-    "/verify/v1/accounts/passkey/register/begin": {
-      "post": {
-        "security": [
-          {
-            "AccountToken": [],
-            "ApiKeyAuth": []
-          }
-        ],
-        "description": "Starts a WebAuthn credential creation ceremony for the authenticated account. Returns creation options and a session ID for the finish step. Requires account JWT via X-Account-Token header.",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "tags": [
-          "Account Passkeys"
-        ],
-        "summary": "Begin passkey registration",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "$ref": "#/parameters/XApiVersion"
-          }
-        ]
-      }
-    },
-    "/verify/v1/accounts/passkey/register/finish": {
-      "post": {
-        "security": [
-          {
-            "AccountToken": [],
-            "ApiKeyAuth": []
-          }
-        ],
-        "description": "Completes the WebAuthn credential creation ceremony by validating the authenticator response and storing the new passkey. The request body is the raw WebAuthn attestation and carries nothing else, so the session ID from register/begin travels in the X-Session-ID header. Optional X-Passkey-Name header to name the passkey. Requires account JWT via X-Account-Token header.",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "tags": [
-          "Account Passkeys"
-        ],
-        "summary": "Finish passkey registration",
-        "parameters": [
-          {
-            "type": "string",
-            "description": "Session ID from register/begin",
-            "name": "X-Session-ID",
-            "in": "header",
-            "required": true
-          },
-          {
-            "type": "string",
-            "description": "Friendly name for the passkey (default: My Passkey)",
-            "name": "X-Passkey-Name",
-            "in": "header"
-          },
-          {
-            "$ref": "#/parameters/XApiVersion"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/Envelope"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/definitions/accountPasskeyDTO"
-                    }
-                  }
-                }
-              ]
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
     "/verify/v1/accounts/passkeys": {
       "get": {
         "security": [
@@ -1616,68 +1493,6 @@
         ]
       }
     },
-    "/verify/v1/accounts/passkeys/{id}": {
-      "delete": {
-        "security": [
-          {
-            "AccountToken": [],
-            "ApiKeyAuth": []
-          }
-        ],
-        "description": "Removes a registered passkey from the authenticated account. The passkey must belong to the account. Requires account JWT via X-Account-Token header.",
-        "produces": [
-          "application/json"
-        ],
-        "tags": [
-          "Account Passkeys"
-        ],
-        "summary": "Delete a passkey",
-        "parameters": [
-          {
-            "type": "integer",
-            "description": "Passkey ID",
-            "name": "id",
-            "in": "path",
-            "required": true
-          },
-          {
-            "$ref": "#/parameters/XApiVersion"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
     "/verify/v1/accounts/quick-register": {
       "post": {
         "security": [
@@ -1727,7 +1542,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Create a new Xident account with email and optional password. The account starts inactive until the email is confirmed. No verification session is linked: a `token` in the body is accepted and ignored. An account's age comes only from its own ID verification in the portal.",
+        "description": "Create a new Xident account with an email address and a password. A password of at least 8 characters is required: an empty or missing one answers 400 WEAK_PASSWORD. The account starts inactive until the email is confirmed. No verification session is linked: a `token` in the body is accepted and ignored. An account's age comes only from its own ID verification in the portal.",
         "consumes": [
           "application/json"
         ],
@@ -5983,7 +5798,8 @@
     "accountRegisterRequest": {
       "type": "object",
       "required": [
-        "email"
+        "email",
+        "password"
       ],
       "properties": {
         "email": {

@@ -440,10 +440,7 @@ describe("the bundled spec", () => {
       ["post", "/verify/v1/accounts/reuse"],
       ["get", "/verify/v1/accounts/me"],
       ["get", "/verify/v1/accounts/connections"],
-      ["post", "/verify/v1/accounts/passkey/register/begin"],
-      ["post", "/verify/v1/accounts/passkey/register/finish"],
       ["get", "/verify/v1/accounts/passkeys"],
-      ["delete", "/verify/v1/accounts/passkeys/{id}"],
       ["post", "/verify/v1/verification-tokens/issue"],
       ["post", "/verify/v1/verification-tokens/revoke"],
     ] as const) {
@@ -596,5 +593,18 @@ describe("bundled spec: routes the API removed", () => {
     expect(findEndpoint("/verify/v1/accounts/me", "delete")).toBeNull();
     // The GET on the same path is still a public route.
     expect(findEndpoint("/verify/v1/accounts/me", "get")).not.toBeNull();
+  });
+});
+
+describe("bundled spec: the SDK passkey add and remove routes (plans/portal-step-up.md)", () => {
+  it("does not publish them: a person adds or removes a passkey in the Xident app", () => {
+    // A stale copy with a fresh pin would bring them back without any other
+    // test failing.
+    expect(findEndpoint("/verify/v1/accounts/passkey/register/begin", "post")).toBeNull();
+    expect(findEndpoint("/verify/v1/accounts/passkey/register/finish", "post")).toBeNull();
+    expect(findEndpoint("/verify/v1/accounts/passkeys/{id}", "delete")).toBeNull();
+    // The list and the passkey sign-in stay.
+    expect(findEndpoint("/verify/v1/accounts/passkeys", "get")).not.toBeNull();
+    expect(findEndpoint("/verify/v1/accounts/passkey/authenticate/begin", "post")).not.toBeNull();
   });
 });
