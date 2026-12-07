@@ -1,4 +1,6 @@
 import type { RuntimeConfig } from "./config.js";
+import { SUPPORTED_SCOPES } from "./prm.js";
+import { RUNTIME_TOOLS } from "./tools.js";
 
 /** What a presented bearer token turned out to be. */
 export type AuthResult =
@@ -52,10 +54,18 @@ export function bearerFrom(header: string | null | undefined): string | null {
 /**
  * The scopes to build a tool list from.
  *
- * An unrestricted credential (a plain sk_) gets every runtime tool, matching
- * what the API would actually permit. Returning an empty list for it would hide
- * tools the caller is entitled to use.
+ * An unrestricted credential (a plain sk_) gets the scope of every runtime
+ * tool, matching what the API would actually permit, face 2FA included.
+ * Returning an empty list for it would hide tools the caller is entitled to
+ * use.
+ *
+ * A scoped credential (ak_, xat_) gets only the scopes it holds that this
+ * server still offers (SUPPORTED_SCOPES). An older agent key that holds
+ * `2fa:verify` therefore no longer sees the face 2FA tool, which the API
+ * would refuse for it (403 AGENT_KEY_CANNOT_USE_FACE_2FA, api #186).
  */
-export function effectiveScopes(result: Extract<AuthResult, { ok: true }>, all: readonly string[]): string[] {
-  return result.unrestricted ? [...all] : result.scopes;
+export function effectiveScopes(result: Extract<AuthResult, { ok: true }>): string[] {
+  if (result.unrestricted) return [...new Set(RUNTIME_TOOLS.map((t) => t.scope))];
+  const offered: readonly string[] = SUPPORTED_SCOPES;
+  return result.scopes.filter((s) => offered.includes(s));
 }

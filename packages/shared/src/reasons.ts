@@ -46,10 +46,16 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     retryable: true,
   },
   blacklist_match: {
-    meaning: "The face matched an entry on this tenant's fraud blacklist.",
+    meaning: "The face matched an entry on this website's fraud blacklist.",
     actor: "nobody",
     fix: "This is a deliberate refusal. Blacklist entries are managed by your staff in the dashboard, never automatically.",
     retryable: false,
+  },
+  blacklist_scope_error: {
+    meaning: "A check on Xident's side could not run safely, so the verification was stopped instead of passing. It is not billed.",
+    actor: "integrator",
+    fix: "Start a new verification. If it repeats, contact support@xident.io: the cause is on Xident's side.",
+    retryable: true,
   },
 };
 

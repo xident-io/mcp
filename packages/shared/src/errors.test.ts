@@ -30,6 +30,19 @@ describe("toAgentError", () => {
     );
   });
 
+  // api #186: each website reaches only its own data.
+  it("guides the two per-website 403 codes, and says a 404 is per website", () => {
+    const agent = toAgentError(403, { error: { code: "AGENT_KEY_CANNOT_USE_FACE_2FA", message: "x" } });
+    expect(agent.fix).toContain("secret key (sk_)");
+    expect(agent.retryable).toBe(false);
+    const site = toAgentError(403, { error: { code: "WEBSITE_KEY_CANNOT_CREATE_WEBSITE", message: "x" } });
+    expect(site.fix).toContain("dashboard");
+    expect(site.retryable).toBe(false);
+    const missing = toAgentError(404, {});
+    expect(missing.fix).toContain("for this website");
+    expect(missing.fix).not.toContain("single-tenant");
+  });
+
   it("reads a nested error object", () => {
     expect(toAgentError(403, { error: { code: "INSUFFICIENT_SCOPE", message: "nope" } }).code)
       .toBe("INSUFFICIENT_SCOPE");
@@ -72,6 +85,14 @@ describe("explainReason", () => {
   it("marks a correct refusal as not retryable, so an agent does not loop on it", () => {
     expect(explainReason("age_below_threshold").retryable).toBe(false);
     expect(explainReason("blacklist_match").retryable).toBe(false);
+  });
+
+  // api #186 AC9: a fail-closed stop on Xident's side, not a verdict.
+  it("explains blacklist_scope_error as Xident's side, retryable, never a match", () => {
+    const e = explainReason("blacklist_scope_error");
+    expect(e.retryable).toBe(true);
+    expect(e.fix).toContain("support@xident.io");
+    expect(e.meaning).not.toContain("matched");
   });
 
   it("marks capture problems retryable by the end user", () => {

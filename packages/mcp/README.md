@@ -19,7 +19,7 @@ currently in flight.
 |---|---|
 | `xident_get_verification_result` | `verification:read` |
 | `xident_start_verification` | `verification:write` |
-| `xident_verify_face_2fa` | `2fa:verify` |
+| `xident_verify_face_2fa` | a website's secret key (`sk_`) only: an agent credential gets `403 AGENT_KEY_CANNOT_USE_FACE_2FA` |
 | `xident_list_blacklist` | `blacklist:read` |
 
 Tools a token's scopes do not cover are **not advertised**, so an agent never

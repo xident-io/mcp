@@ -94,7 +94,14 @@ describe("runtime tool surface", () => {
   });
 
   it("maps every tool to a real scope", () => {
+    // xident_verify_face_2fa is the one tool whose scope is not offered to
+    // agents (api #186): only an unrestricted credential sees it.
     for (const t of RUNTIME_TOOLS) {
+      if (t.name === "xident_verify_face_2fa") {
+        expect(t.scope).toBe("2fa:verify");
+        expect(SUPPORTED_SCOPES).not.toContain(t.scope as never);
+        continue;
+      }
       expect(SUPPORTED_SCOPES).toContain(t.scope as never);
     }
   });
@@ -165,13 +172,27 @@ describe("resolveToken", () => {
 
 describe("effectiveScopes", () => {
   it("gives an unrestricted credential every runtime tool", () => {
-    const scopes = effectiveScopes({ ok: true, scopes: [], unrestricted: true }, SUPPORTED_SCOPES);
+    const scopes = effectiveScopes({ ok: true, scopes: [], unrestricted: true });
     expect(toolsForScopes(scopes)).toHaveLength(RUNTIME_TOOLS.length);
+    expect(toolsForScopes(scopes).map((t) => t.name)).toContain("xident_verify_face_2fa");
   });
 
   it("gives a scoped credential only what it holds", () => {
-    const scopes = effectiveScopes({ ok: true, scopes: ["blacklist:read"], unrestricted: false }, SUPPORTED_SCOPES);
+    const scopes = effectiveScopes({ ok: true, scopes: ["blacklist:read"], unrestricted: false });
     expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_list_blacklist"]);
+  });
+
+  // api #186: an agent credential cannot use face 2FA (403
+  // AGENT_KEY_CANNOT_USE_FACE_2FA), so an older key that still holds
+  // 2fa:verify is not shown a tool the API would always refuse.
+  it("hides face 2FA from a scoped credential that holds 2fa:verify", () => {
+    const scopes = effectiveScopes({ ok: true, scopes: ["2fa:verify", "blacklist:read"], unrestricted: false });
+    expect(scopes).toEqual(["blacklist:read"]);
+    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_list_blacklist"]);
+  });
+
+  it("no longer offers 2fa:verify in the protected resource metadata", () => {
+    expect(protectedResourceMetadata(cfg).scopes_supported).not.toContain("2fa:verify");
   });
 });
 

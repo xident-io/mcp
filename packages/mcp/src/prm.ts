@@ -16,10 +16,17 @@ export interface ProtectedResourceMetadata {
   resource_documentation: string;
 }
 
+/**
+ * The scopes this server offers to agents. `2fa:verify` is not one (api #186):
+ * an agent credential has a zone of its own, which never holds a face 2FA
+ * enrollment because an agent key cannot register faces, so the API answers
+ * every face 2FA call with an agent credential 403
+ * AGENT_KEY_CANNOT_USE_FACE_2FA. The face 2FA tool stays for unrestricted
+ * credentials (a plain secret key), see effectiveScopes.
+ */
 export const SUPPORTED_SCOPES = [
   "verification:read",
   "verification:write",
-  "2fa:verify",
   "blacklist:read",
 ] as const;
 

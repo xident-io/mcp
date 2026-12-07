@@ -13,7 +13,7 @@
   "basePath": "/",
   "securityDefinitions": {
     "AccountToken": {
-      "description": "Xident ID account access token: the access_token that the account sign-in endpoints return, such as POST /verify/v1/accounts/login. Sent together with X-API-Key. Also accepted in the Authorization header with the AccountBearer scheme.",
+      "description": "Xident ID account access token: the access_token that the account sign-in endpoints return, such as POST /verify/v1/accounts/login. Sent together with X-API-Key. Also accepted in the Authorization header with the AccountBearer scheme. A token from the Xident portal (app.xident.io) is refused.",
       "type": "apiKey",
       "name": "X-Account-Token",
       "in": "header"
@@ -883,7 +883,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Stores (or replaces) the face embedding for one of your users. Async: poll GET /2fa/status/{challenge_id}. Registration is free of charge.",
+        "description": "Stores (or replaces) the face embedding for one of your users on this website. Each website (project) has its own users: the same user_id on another website of your account is a different person. Async: poll GET /2fa/status/{challenge_id}. Registration is free of charge.",
         "consumes": [
           "application/json"
         ],
@@ -943,7 +943,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Poll the result of a register or verify call. Returns pass/fail plus a failure reason taxonomy \u2014 never confidence scores or biometric data.",
+        "description": "Poll the result of a register or verify call. Returns pass/fail plus a failure reason taxonomy \u2014 never confidence scores or biometric data. A challenge of another website of your account answers 404, like an unknown id.",
         "produces": [
           "application/json"
         ],
@@ -998,7 +998,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Returns whether one of your users has a face enrolled for 2FA. Only your own users are visible.",
+        "description": "Returns whether one of your users has a face enrolled for 2FA on this website. Only this website's own users are visible: a user_id that another website of your account registered answers enrolled: false. An agent credential (ak_, xat_) gets 403 AGENT_KEY_CANNOT_USE_FACE_2FA.",
         "produces": [
           "application/json"
         ],
@@ -1031,6 +1031,12 @@
               "$ref": "#/definitions/Envelope"
             }
           },
+          "403": {
+            "description": "Forbidden",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
           "500": {
             "description": "Internal Server Error",
             "schema": {
@@ -1045,7 +1051,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Hard-deletes the stored embedding. Idempotent \u2014 returns 200 whether or not an enrollment existed.",
+        "description": "Hard-deletes the embedding this website stored for the user. Another website's enrollment of the same user_id is never touched. Idempotent \u2014 returns 200 whether or not an enrollment existed.",
         "produces": [
           "application/json"
         ],
@@ -1094,7 +1100,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "1:1 comparison of the submitted face against the user's enrolled embedding, server-side. Async: poll GET /2fa/status/{challenge_id} for pass/fail.",
+        "description": "1:1 comparison of the submitted face against the face this website registered for the user, server-side. A face another website of your account registered for the same user_id is never used. Async: poll GET /2fa/status/{challenge_id} for pass/fail. An agent credential (ak_, xat_) gets 403 AGENT_KEY_CANNOT_USE_FACE_2FA: an agent key cannot register faces, so its zone never holds an enrollment.",
         "consumes": [
           "application/json"
         ],
@@ -1134,6 +1140,12 @@
           },
           "401": {
             "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -1693,7 +1705,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Paginated list of the tenant's active blacklist entries. Embeddings are never returned.",
+        "description": "Paginated list of the active blacklist entries of the calling key's website (the project the key belongs to). Each website has its own blacklist: entries added by another website of the same account are not listed and are never checked against this website's verifications. An agent key or access token lists the entries of its own key row. Embeddings are never returned.",
         "produces": [
           "application/json"
         ],
@@ -1749,7 +1761,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Extracts the face embedding from the supplied image server-side and blacklists it. Async \u2014 the entry appears in the list once processed.",
+        "description": "Extracts the face embedding from the supplied image server-side and adds it to the blacklist of the calling key's website (the project the key belongs to). Only that website's verifications are checked against it. project_id is optional with an API key; any value other than the key's own project gets 404 PROJECT_NOT_FOUND. Async \u2014 the entry appears in the list once processed.",
         "consumes": [
           "application/json"
         ],
@@ -1789,6 +1801,12 @@
           },
           "401": {
             "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -1887,7 +1905,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Deactivates one of the tenant's blacklist entries (un-ban). The audit row survives; retention hard-deletes deactivated biometric data later.",
+        "description": "Deactivates one of the blacklist entries of the calling key's website (un-ban). An entry of another website of the same account answers 404 like an unknown id. The audit row survives; retention hard-deletes deactivated biometric data later.",
         "produces": [
           "application/json"
         ],
@@ -5872,6 +5890,10 @@
           "description": "base64",
           "type": "string",
           "maxLength": 10000000
+        },
+        "project_id": {
+          "description": "ProjectID names the website whose list gets the entry. Required on the\ndashboard (a member acts for the whole tenant, so it must say which\nwebsite); with an API key the key's own website is used, and any\nother project_id is answered like an unknown project.",
+          "type": "integer"
         },
         "reason": {
           "type": "string",

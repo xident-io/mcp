@@ -63,7 +63,7 @@ export async function handleRequest(
     return;
   }
 
-  const scopes = effectiveScopes(auth, SUPPORTED_SCOPES);
+  const scopes = effectiveScopes(auth);
   if (toolsForScopes(scopes).length === 0) {
     json(res, 403, {
       error: "insufficient_scope",
