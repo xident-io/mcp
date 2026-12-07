@@ -1542,7 +1542,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Create a new Xident account with an email address and a password. A password of at least 8 characters is required: an empty or missing one answers 400 WEAK_PASSWORD. The account starts inactive until the email is confirmed. No verification session is linked: a `token` in the body is accepted and ignored. An account's age comes only from its own ID verification in the portal.",
+        "description": "Create a new Xident account with an email address and a password. A password is required: at least 8 characters and at most 72 bytes, with at least one upper-case letter, one lower-case letter and one digit, and no character more than 3 times in a row. A password that breaks a rule, or an empty or missing one, answers 400 WEAK_PASSWORD. The account starts inactive until the email is confirmed. No verification session is linked: a `token` in the body is accepted and ignored. An account's age comes only from its own ID verification in the portal.",
         "consumes": [
           "application/json"
         ],
