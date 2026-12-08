@@ -55,14 +55,16 @@ export function bearerFrom(header: string | null | undefined): string | null {
  * The scopes to build a tool list from.
  *
  * An unrestricted credential (a plain sk_) gets the scope of every runtime
- * tool, matching what the API would actually permit, face 2FA included.
- * Returning an empty list for it would hide tools the caller is entitled to
- * use.
+ * tool, matching what the API would actually permit, face 2FA and the
+ * blacklist list included. Returning an empty list for it would hide tools
+ * the caller is entitled to use.
  *
  * A scoped credential (ak_, xat_) gets only the scopes it holds that this
  * server still offers (SUPPORTED_SCOPES). An older agent key that holds
- * `2fa:verify` therefore no longer sees the face 2FA tool, which the API
- * would refuse for it (403 AGENT_KEY_CANNOT_USE_FACE_2FA, api #186).
+ * `2fa:verify` or `blacklist:read` therefore no longer sees the face 2FA tool
+ * or the blacklist tool, which the API would refuse for it (api #186: verify
+ * answers 403 AGENT_KEY_CANNOT_USE_FACE_2FA, the blacklist list 403
+ * AGENT_KEY_FORBIDDEN).
  */
 export function effectiveScopes(result: Extract<AuthResult, { ok: true }>): string[] {
   if (result.unrestricted) return [...new Set(RUNTIME_TOOLS.map((t) => t.scope))];

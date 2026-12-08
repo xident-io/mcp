@@ -114,9 +114,9 @@ const listBlacklist: RuntimeTool = {
   name: "xident_list_blacklist",
   title: "List blacklist entries",
   description:
-    "List the fraud blacklist entries of this credential's own zone: for an agent, the entries of this " +
-    "agent's own zone; for a website's key, that website's entries. Read only — entries cannot be added " +
-    "or removed through this server, by any credential.",
+    "List the fraud blacklist entries of this website. Read only — entries cannot be added or removed " +
+    "through this server, by any credential. " +
+    "Needs a website's secret key: an agent credential gets 403 AGENT_KEY_FORBIDDEN.",
   scope: "blacklist:read",
   inputSchema: {},
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },

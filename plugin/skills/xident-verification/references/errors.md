@@ -32,7 +32,8 @@ a non-retryable failure and check the changelog.
 | 401 | — | Missing, malformed, or revoked key | Check the credential |
 | 403 | `SECRET_KEY_REQUIRED` | init called with a public key (`pk_`) | Call init from your server with a server key (`sk_` or `ak_`) |
 | 403 | `INSUFFICIENT_SCOPE` | Credential not authorized for this call | Scopes are fixed at issue time; use a key that has it |
-| 403 | `AGENT_KEY_CANNOT_USE_FACE_2FA` | Face 2FA called with an agent credential (`ak_`, `xat_`). An agent key cannot register faces, so it has no enrollment | Call face 2FA from your server with the website's secret key (`sk_`) |
+| 403 | `AGENT_KEY_CANNOT_USE_FACE_2FA` | `POST /verify/v1/2fa/verify` or `GET /verify/v1/2fa/users/{user_id}` called with an agent credential (`ak_`, `xat_`). An agent key cannot register faces, so it has no enrollment | Call face 2FA from your server with the website's secret key (`sk_`) |
+| 403 | `AGENT_KEY_FORBIDDEN` | An agent credential (`ak_`, `xat_`) called an operation no agent may do: face 2FA register or delete, or any blacklist call (list, add or remove) | Use the website's secret key (`sk_`), held by your own server. No scope grants these |
 | 403 | `WEBSITE_KEY_CANNOT_CREATE_WEBSITE` | `POST /verify/v1/tokens` called with a website key. A website key cannot create another website | Create websites (projects) in the dashboard |
 | 402 | `ALLOWANCE_EXHAUSTED` | Included volume used up | Buy a pack or change tier — a human, in billing settings |
 | 402 | `BUDGET_EXCEEDED` | Account hit a self-imposed spend budget | Raise or remove it in billing settings |

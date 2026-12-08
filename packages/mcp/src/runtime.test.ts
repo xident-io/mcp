@@ -94,11 +94,17 @@ describe("runtime tool surface", () => {
   });
 
   it("maps every tool to a real scope", () => {
-    // xident_verify_face_2fa is the one tool whose scope is not offered to
-    // agents (api #186): only an unrestricted credential sees it.
+    // xident_verify_face_2fa and xident_list_blacklist are the two tools whose
+    // scope is not offered to agents (api #186): only an unrestricted
+    // credential sees them.
+    const secretKeyOnly: Record<string, string> = {
+      xident_verify_face_2fa: "2fa:verify",
+      xident_list_blacklist: "blacklist:read",
+    };
     for (const t of RUNTIME_TOOLS) {
-      if (t.name === "xident_verify_face_2fa") {
-        expect(t.scope).toBe("2fa:verify");
+      const scope = secretKeyOnly[t.name];
+      if (scope !== undefined) {
+        expect(t.scope).toBe(scope);
         expect(SUPPORTED_SCOPES).not.toContain(t.scope as never);
         continue;
       }
@@ -128,6 +134,17 @@ describe("runtime tool surface", () => {
       expect(t.annotations.destructiveHint).toBe(false);
     }
     expect(RUNTIME_TOOLS.find((t) => t.name === "xident_list_blacklist")!.annotations.readOnlyHint).toBe(true);
+  });
+
+  // api #186: the API answers the blacklist list to an agent credential with
+  // 403 AGENT_KEY_FORBIDDEN, and face 2FA verify with 403
+  // AGENT_KEY_CANNOT_USE_FACE_2FA; each description names its own code.
+  it("says which 403 an agent credential gets on the two secret-key tools", () => {
+    const list = RUNTIME_TOOLS.find((t) => t.name === "xident_list_blacklist")!;
+    expect(list.description).toContain("an agent credential gets 403 AGENT_KEY_FORBIDDEN");
+    expect(list.description).not.toMatch(/agent's own zone/);
+    const face = RUNTIME_TOOLS.find((t) => t.name === "xident_verify_face_2fa")!;
+    expect(face.description).toContain("an agent credential gets 403 AGENT_KEY_CANNOT_USE_FACE_2FA");
   });
 
   it("tells the agent not to infer a verdict", () => {
@@ -175,24 +192,42 @@ describe("effectiveScopes", () => {
     const scopes = effectiveScopes({ ok: true, scopes: [], unrestricted: true });
     expect(toolsForScopes(scopes)).toHaveLength(RUNTIME_TOOLS.length);
     expect(toolsForScopes(scopes).map((t) => t.name)).toContain("xident_verify_face_2fa");
+    expect(toolsForScopes(scopes).map((t) => t.name)).toContain("xident_list_blacklist");
   });
 
   it("gives a scoped credential only what it holds", () => {
-    const scopes = effectiveScopes({ ok: true, scopes: ["blacklist:read"], unrestricted: false });
-    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_list_blacklist"]);
+    const scopes = effectiveScopes({ ok: true, scopes: ["verification:read"], unrestricted: false });
+    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_get_verification_result"]);
   });
 
   // api #186: an agent credential cannot use face 2FA (403
   // AGENT_KEY_CANNOT_USE_FACE_2FA), so an older key that still holds
   // 2fa:verify is not shown a tool the API would always refuse.
   it("hides face 2FA from a scoped credential that holds 2fa:verify", () => {
-    const scopes = effectiveScopes({ ok: true, scopes: ["2fa:verify", "blacklist:read"], unrestricted: false });
-    expect(scopes).toEqual(["blacklist:read"]);
-    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_list_blacklist"]);
+    const scopes = effectiveScopes({ ok: true, scopes: ["2fa:verify", "verification:read"], unrestricted: false });
+    expect(scopes).toEqual(["verification:read"]);
+    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_get_verification_result"]);
   });
 
-  it("no longer offers 2fa:verify in the protected resource metadata", () => {
+  // api #186: the API answers the blacklist list to an agent credential with
+  // 403 AGENT_KEY_FORBIDDEN, so an older key that still holds blacklist:read
+  // is not shown a tool the API would always refuse.
+  it("hides the blacklist list from a scoped credential that holds blacklist:read", () => {
+    const scopes = effectiveScopes({ ok: true, scopes: ["blacklist:read", "verification:write"], unrestricted: false });
+    expect(scopes).toEqual(["verification:write"]);
+    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_start_verification"]);
+  });
+
+  it("leaves a credential that holds only blacklist:read with no tool", () => {
+    const scopes = effectiveScopes({ ok: true, scopes: ["blacklist:read"], unrestricted: false });
+    expect(scopes).toEqual([]);
+    expect(toolsForScopes(scopes)).toHaveLength(0);
+  });
+
+  it("offers neither 2fa:verify nor blacklist:read in the protected resource metadata", () => {
     expect(protectedResourceMetadata(cfg).scopes_supported).not.toContain("2fa:verify");
+    expect(protectedResourceMetadata(cfg).scopes_supported).not.toContain("blacklist:read");
+    expect(protectedResourceMetadata(cfg).scopes_supported).toEqual(["verification:read", "verification:write"]);
   });
 });
 
