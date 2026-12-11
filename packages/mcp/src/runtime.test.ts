@@ -1,8 +1,11 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { XidentClient } from "@xident/mcp-shared";
 import { configFromEnv, DEFAULTS } from "./config.js";
 import { bearerFrom, effectiveScopes, resolveToken } from "./auth.js";
+import { handleRequest } from "./http.js";
 import { challengeHeader, protectedResourceMetadata, SUPPORTED_SCOPES } from "./prm.js";
 import { RUNTIME_TOOLS, toolsForScopes } from "./tools.js";
 
@@ -228,6 +231,55 @@ describe("effectiveScopes", () => {
     expect(protectedResourceMetadata(cfg).scopes_supported).not.toContain("2fa:verify");
     expect(protectedResourceMetadata(cfg).scopes_supported).not.toContain("blacklist:read");
     expect(protectedResourceMetadata(cfg).scopes_supported).toEqual(["verification:read", "verification:write"]);
+  });
+});
+
+describe("a request to /mcp", () => {
+  /** Send one MCP initialize call as a credential that holds these scopes. */
+  async function initializeAs(scopes: string[]) {
+    const api = vi.fn(async () => new Response(
+      JSON.stringify({ success: true, data: { scopes, unrestricted: false } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    const server = createServer((req, res) => {
+      handleRequest(cfg, req, res, api as never).catch(() => res.destroy());
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer ak_live_1",
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0", id: 1, method: "initialize",
+          params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+        }),
+      });
+      return { status: res.status, challenge: res.headers.get("www-authenticate"), body: await res.text() };
+    } finally {
+      server.closeAllConnections();
+      await new Promise((done) => server.close(done));
+    }
+  }
+
+  // api #186: an older agent key may hold only a scope that is no longer
+  // offered. It gets a refusal that names the offered scopes, not a session
+  // with an empty tool list.
+  it.each(["2fa:verify", "blacklist:read"])("refuses a credential that holds only %s", async (scope) => {
+    const out = await initializeAs([scope]);
+    expect(out.status).toBe(403);
+    expect(JSON.parse(out.body)).toMatchObject({ error: "insufficient_scope" });
+    expect(out.challenge).toContain('error="insufficient_scope"');
+    expect(out.challenge).toContain("verification:read verification:write");
+  });
+
+  it("lets a credential that holds an offered scope in", async () => {
+    const out = await initializeAs(["2fa:verify", "verification:read"]);
+    expect(out.status).toBe(200);
+    expect(out.challenge).toBeNull();
   });
 });
 
