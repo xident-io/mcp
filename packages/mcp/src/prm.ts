@@ -26,7 +26,8 @@ export interface ProtectedResourceMetadata {
  * key cannot register faces, so its zone never holds an enrollment);
  * POST /2fa/register and DELETE /2fa/users/{user_id} answer 403
  * AGENT_KEY_FORBIDDEN; GET /2fa/status/{id} has no agent check, and answers
- * 404 because an agent can never create a challenge.
+ * 404 because an agent can no longer create a challenge (one it created before
+ * this rule stays readable until the API deletes it after 30 days).
  *
  * Blacklist, for an agent credential: GET /blacklist answers 403
  * AGENT_KEY_FORBIDDEN, like the add and remove calls.

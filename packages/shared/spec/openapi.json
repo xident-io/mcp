@@ -883,7 +883,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Stores (or replaces) the face embedding for one of your users on this website. Each website (project) has its own users: the same user_id on another website of your account is a different person. Async: poll GET /2fa/status/{challenge_id}. Registration is free of charge.",
+        "description": "Stores (or replaces) the face embedding for one of your users on this website. Each website (project) has its own users: the same user_id on another website of your account is a different person, with a face of its own. Async: poll GET /2fa/status/{challenge_id}. Registration is free of charge.",
         "consumes": [
           "application/json"
         ],
@@ -1705,7 +1705,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Paginated list of the active blacklist entries of the calling key's website (the project the key belongs to). Each website has its own blacklist: entries added by another website of the same account are not listed and are never checked against this website's verifications. An agent key or access token lists the entries of its own key row. Embeddings are never returned.",
+        "description": "Paginated list of the active blacklist entries of the calling key's website (the project the key belongs to). Each website has its own blacklist: entries added by another website of the same account are not listed and are never checked against this website's verifications. Requires the website's secret key: an agent key or access token gets 403 AGENT_KEY_FORBIDDEN, as on the add and remove routes. Embeddings are never returned.",
         "produces": [
           "application/json"
         ],
@@ -1741,6 +1741,12 @@
           },
           "401": {
             "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "AGENT_KEY_FORBIDDEN",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -1872,7 +1878,7 @@
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "Session not found, or PROJECT_NOT_FOUND when the session's project is deactivated, deleted or expired",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
