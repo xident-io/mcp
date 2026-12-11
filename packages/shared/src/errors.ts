@@ -17,6 +17,14 @@ const GUIDANCE: Record<string, { fix: string; retryable: boolean }> = {
     fix: "The account reached a monthly spend budget its owner set. Raise or remove it in billing settings. A human must do this.",
     retryable: false,
   },
+  AGENT_KEY_CANNOT_USE_FACE_2FA: {
+    fix: "Face 2FA cannot be used with an agent credential (ak_ or xat_): an agent key cannot register faces, so it has no enrollment to verify against. Call face 2FA from the website's server with its secret key (sk_).",
+    retryable: false,
+  },
+  WEBSITE_KEY_CANNOT_CREATE_WEBSITE: {
+    fix: "A website's key cannot create another website or key. A human creates websites (projects) and their keys in the dashboard.",
+    retryable: false,
+  },
   INSUFFICIENT_SCOPE: {
     fix: "This credential is not authorized for this operation. Scopes are granted when the key is created or the client is authorized; they cannot be widened at call time.",
     retryable: false,
@@ -62,7 +70,7 @@ const GUIDANCE: Record<string, { fix: string; retryable: boolean }> = {
 function defaultGuidance(status: number): { fix: string; retryable: boolean } {
   if (status === 401) return { fix: "The API key was missing, malformed, or revoked. Check the configured credential.", retryable: false };
   if (status === 403) return { fix: "The credential is valid but not permitted to do this.", retryable: false };
-  if (status === 404) return { fix: "No such resource. Check the identifier — tokens are single-tenant and expire.", retryable: false };
+  if (status === 404) return { fix: "No such resource for this website. Check the identifier: a token belongs to the website whose key created it, and expires. Another website's token answers the same as an unknown one.", retryable: false };
   if (status === 429) return { fix: "Rate limited. Back off and retry after the interval in the Retry-After header.", retryable: true };
   if (status >= 500) return { fix: "Server-side failure. Retry with exponential backoff; if it persists, contact support.", retryable: true };
   return { fix: "The request was rejected. Check the request body against the endpoint schema.", retryable: false };

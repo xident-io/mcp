@@ -93,8 +93,9 @@ const verifyFace2FA: RuntimeTool = {
   name: "xident_verify_face_2fa",
   title: "Verify a face against a 2FA enrollment",
   description:
-    "Check a supplied face image against an existing 2FA enrollment. Returns a challenge to poll. " +
-    "Cannot enrol a new face and cannot delete an enrollment — both require a human.",
+    "Check a supplied face image against an existing 2FA enrollment of this website. Returns a challenge to poll. " +
+    "Cannot enrol a new face and cannot delete an enrollment — both require a human. " +
+    "Needs a website's secret key: an agent credential gets 403 AGENT_KEY_CANNOT_USE_FACE_2FA.",
   scope: "2fa:verify",
   inputSchema: {
     user_id: z.string().min(1).describe("Your identifier for the enrolled person"),
@@ -113,8 +114,9 @@ const listBlacklist: RuntimeTool = {
   name: "xident_list_blacklist",
   title: "List blacklist entries",
   description:
-    "List this tenant's fraud blacklist entries. Read only — entries cannot be added or removed through " +
-    "this server, by any credential.",
+    "List the fraud blacklist entries of this website. Read only — entries cannot be added or removed " +
+    "through this server, by any credential. " +
+    "Needs a website's secret key: an agent credential gets 403 AGENT_KEY_FORBIDDEN.",
   scope: "blacklist:read",
   inputSchema: {},
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },

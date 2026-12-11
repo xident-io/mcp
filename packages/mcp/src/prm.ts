@@ -16,11 +16,28 @@ export interface ProtectedResourceMetadata {
   resource_documentation: string;
 }
 
+/**
+ * The scopes this server offers to agents. `2fa:verify` and `blacklist:read`
+ * are not offered (api #186): the API refuses both tools' calls to an agent
+ * credential (ak_, xat_), with or without the scope.
+ *
+ * Face 2FA, for an agent credential: POST /2fa/verify and
+ * GET /2fa/users/{user_id} answer 403 AGENT_KEY_CANNOT_USE_FACE_2FA (an agent
+ * key cannot register faces, so its zone never holds an enrollment);
+ * POST /2fa/register and DELETE /2fa/users/{user_id} answer 403
+ * AGENT_KEY_FORBIDDEN; GET /2fa/status/{id} has no agent check, and answers
+ * 404 because an agent can no longer create a challenge (one it created before
+ * this rule stays readable until the API deletes it after 30 days).
+ *
+ * Blacklist, for an agent credential: GET /blacklist answers 403
+ * AGENT_KEY_FORBIDDEN, like the add and remove calls.
+ *
+ * Both tools stay for unrestricted credentials (a plain secret key), see
+ * effectiveScopes.
+ */
 export const SUPPORTED_SCOPES = [
   "verification:read",
   "verification:write",
-  "2fa:verify",
-  "blacklist:read",
 ] as const;
 
 export function protectedResourceMetadata(cfg: RuntimeConfig): ProtectedResourceMetadata {

@@ -1,8 +1,11 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { XidentClient } from "@xident/mcp-shared";
 import { configFromEnv, DEFAULTS } from "./config.js";
 import { bearerFrom, effectiveScopes, resolveToken } from "./auth.js";
+import { handleRequest } from "./http.js";
 import { challengeHeader, protectedResourceMetadata, SUPPORTED_SCOPES } from "./prm.js";
 import { RUNTIME_TOOLS, toolsForScopes } from "./tools.js";
 
@@ -94,7 +97,20 @@ describe("runtime tool surface", () => {
   });
 
   it("maps every tool to a real scope", () => {
+    // xident_verify_face_2fa and xident_list_blacklist are the two tools whose
+    // scope is not offered to agents (api #186): only an unrestricted
+    // credential sees them.
+    const secretKeyOnly: Record<string, string> = {
+      xident_verify_face_2fa: "2fa:verify",
+      xident_list_blacklist: "blacklist:read",
+    };
     for (const t of RUNTIME_TOOLS) {
+      const scope = secretKeyOnly[t.name];
+      if (scope !== undefined) {
+        expect(t.scope).toBe(scope);
+        expect(SUPPORTED_SCOPES).not.toContain(t.scope as never);
+        continue;
+      }
       expect(SUPPORTED_SCOPES).toContain(t.scope as never);
     }
   });
@@ -121,6 +137,17 @@ describe("runtime tool surface", () => {
       expect(t.annotations.destructiveHint).toBe(false);
     }
     expect(RUNTIME_TOOLS.find((t) => t.name === "xident_list_blacklist")!.annotations.readOnlyHint).toBe(true);
+  });
+
+  // api #186: the API answers the blacklist list to an agent credential with
+  // 403 AGENT_KEY_FORBIDDEN, and face 2FA verify with 403
+  // AGENT_KEY_CANNOT_USE_FACE_2FA; each description names its own code.
+  it("says which 403 an agent credential gets on the two secret-key tools", () => {
+    const list = RUNTIME_TOOLS.find((t) => t.name === "xident_list_blacklist")!;
+    expect(list.description).toContain("an agent credential gets 403 AGENT_KEY_FORBIDDEN");
+    expect(list.description).not.toMatch(/agent's own zone/);
+    const face = RUNTIME_TOOLS.find((t) => t.name === "xident_verify_face_2fa")!;
+    expect(face.description).toContain("an agent credential gets 403 AGENT_KEY_CANNOT_USE_FACE_2FA");
   });
 
   it("tells the agent not to infer a verdict", () => {
@@ -165,13 +192,94 @@ describe("resolveToken", () => {
 
 describe("effectiveScopes", () => {
   it("gives an unrestricted credential every runtime tool", () => {
-    const scopes = effectiveScopes({ ok: true, scopes: [], unrestricted: true }, SUPPORTED_SCOPES);
+    const scopes = effectiveScopes({ ok: true, scopes: [], unrestricted: true });
     expect(toolsForScopes(scopes)).toHaveLength(RUNTIME_TOOLS.length);
+    expect(toolsForScopes(scopes).map((t) => t.name)).toContain("xident_verify_face_2fa");
+    expect(toolsForScopes(scopes).map((t) => t.name)).toContain("xident_list_blacklist");
   });
 
   it("gives a scoped credential only what it holds", () => {
-    const scopes = effectiveScopes({ ok: true, scopes: ["blacklist:read"], unrestricted: false }, SUPPORTED_SCOPES);
-    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_list_blacklist"]);
+    const scopes = effectiveScopes({ ok: true, scopes: ["verification:read"], unrestricted: false });
+    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_get_verification_result"]);
+  });
+
+  // api #186: an agent credential cannot use face 2FA (403
+  // AGENT_KEY_CANNOT_USE_FACE_2FA), so an older key that still holds
+  // 2fa:verify is not shown a tool the API would always refuse.
+  it("hides face 2FA from a scoped credential that holds 2fa:verify", () => {
+    const scopes = effectiveScopes({ ok: true, scopes: ["2fa:verify", "verification:read"], unrestricted: false });
+    expect(scopes).toEqual(["verification:read"]);
+    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_get_verification_result"]);
+  });
+
+  // api #186: the API answers the blacklist list to an agent credential with
+  // 403 AGENT_KEY_FORBIDDEN, so an older key that still holds blacklist:read
+  // is not shown a tool the API would always refuse.
+  it("hides the blacklist list from a scoped credential that holds blacklist:read", () => {
+    const scopes = effectiveScopes({ ok: true, scopes: ["blacklist:read", "verification:write"], unrestricted: false });
+    expect(scopes).toEqual(["verification:write"]);
+    expect(toolsForScopes(scopes).map((t) => t.name)).toEqual(["xident_start_verification"]);
+  });
+
+  it("leaves a credential that holds only blacklist:read with no tool", () => {
+    const scopes = effectiveScopes({ ok: true, scopes: ["blacklist:read"], unrestricted: false });
+    expect(scopes).toEqual([]);
+    expect(toolsForScopes(scopes)).toHaveLength(0);
+  });
+
+  it("offers neither 2fa:verify nor blacklist:read in the protected resource metadata", () => {
+    expect(protectedResourceMetadata(cfg).scopes_supported).not.toContain("2fa:verify");
+    expect(protectedResourceMetadata(cfg).scopes_supported).not.toContain("blacklist:read");
+    expect(protectedResourceMetadata(cfg).scopes_supported).toEqual(["verification:read", "verification:write"]);
+  });
+});
+
+describe("a request to /mcp", () => {
+  /** Send one MCP initialize call as a credential that holds these scopes. */
+  async function initializeAs(scopes: string[]) {
+    const api = vi.fn(async () => new Response(
+      JSON.stringify({ success: true, data: { scopes, unrestricted: false } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    const server = createServer((req, res) => {
+      handleRequest(cfg, req, res, api as never).catch(() => res.destroy());
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer ak_live_1",
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0", id: 1, method: "initialize",
+          params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+        }),
+      });
+      return { status: res.status, challenge: res.headers.get("www-authenticate"), body: await res.text() };
+    } finally {
+      server.closeAllConnections();
+      await new Promise((done) => server.close(done));
+    }
+  }
+
+  // api #186: an older agent key may hold only a scope that is no longer
+  // offered. It gets a refusal that names the offered scopes, not a session
+  // with an empty tool list.
+  it.each(["2fa:verify", "blacklist:read"])("refuses a credential that holds only %s", async (scope) => {
+    const out = await initializeAs([scope]);
+    expect(out.status).toBe(403);
+    expect(JSON.parse(out.body)).toMatchObject({ error: "insufficient_scope" });
+    expect(out.challenge).toContain('error="insufficient_scope"');
+    expect(out.challenge).toContain("verification:read verification:write");
+  });
+
+  it("lets a credential that holds an offered scope in", async () => {
+    const out = await initializeAs(["2fa:verify", "verification:read"]);
+    expect(out.status).toBe(200);
+    expect(out.challenge).toBeNull();
   });
 });
 

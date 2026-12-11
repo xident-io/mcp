@@ -7,11 +7,12 @@ Present as `reason` when `status` is `failed`.
 | Reason | Meaning | Who acts | Retry? |
 |---|---|---|---|
 | `age_below_threshold` | Verified age is under the configured gate | nobody | **No** — a correct refusal |
-| `blacklist_match` | Face matched your fraud blacklist | nobody | **No** — a deliberate refusal |
+| `blacklist_match` | Face matched your website's fraud blacklist | nobody | **No** — a deliberate refusal |
 | `liveness_failed` | Liveness challenge not passed | end user | Yes — retry in even lighting, follow the arrows |
 | `face_mismatch` | Selfie did not match the document | end user | Yes — retake both; persistent failure warrants manual review |
 | `document_rejected` | Document unsupported, unreadable, or failed authenticity | end user | Yes — retake, fill the frame, no glare |
 | `dob_unreadable` | Document read, date of birth not extractable | end user | Yes — retake at higher resolution, data page flat |
+| `blacklist_scope_error` | A check on Xident's side could not run safely, so the verification was stopped | Xident | Yes — start a new verification; contact support@xident.io if it repeats |
 
 **Never loop on `age_below_threshold` or `blacklist_match`.** They are the
 product working. Retrying wastes money and, on the blacklist path, looks like an
@@ -31,10 +32,14 @@ a non-retryable failure and check the changelog.
 | 401 | — | Missing, malformed, or revoked key | Check the credential |
 | 403 | `SECRET_KEY_REQUIRED` | init called with a public key (`pk_`) | Call init from your server with a server key (`sk_` or `ak_`) |
 | 403 | `INSUFFICIENT_SCOPE` | Credential not authorized for this call | Scopes are fixed at issue time; use a key that has it |
+| 403 | `AGENT_KEY_CANNOT_USE_FACE_2FA` | `POST /verify/v1/2fa/verify` or `GET /verify/v1/2fa/users/{user_id}` called with an agent credential (`ak_`, `xat_`). An agent key cannot register faces, so it has no enrollment | Call face 2FA from your server with the website's secret key (`sk_`) |
+| 403 | `AGENT_KEY_FORBIDDEN` | An agent credential (`ak_`, `xat_`) called an operation no agent may do: face 2FA register or delete, any blacklist call (list, add or remove), any `/verify/v1/tokens` call (create, list, read or delete), or `DELETE /verify/v1/sessions/{id}/files` | Use the website's secret key (`sk_`), held by your own server. No scope grants these. A new website is created in the dashboard, not with a key |
+| 403 | `WEBSITE_KEY_CANNOT_CREATE_WEBSITE` | `POST /verify/v1/tokens` called with a website key. A website key cannot create another website | Create websites (projects) in the dashboard |
 | 402 | `ALLOWANCE_EXHAUSTED` | Included volume used up | Buy a pack or change tier — a human, in billing settings |
 | 402 | `BUDGET_EXCEEDED` | Account hit a self-imposed spend budget | Raise or remove it in billing settings |
 | 402 | `PAYMENT_REQUIRED` | Account suspended. The API sends this code only for a suspended account | A human contacts support@xident.io to restore the account. Retrying does not help |
-| 404 | — | No such token for this tenant | Tokens are single-tenant and expire |
+| 404 | — | No such token for this website | A token belongs to the website (project) whose key created it, and expires. Another website's token answers the same as an unknown one |
+| 404 | `PROJECT_NOT_FOUND` | `POST /verify/v1/blacklist/session` for a session whose website (project) is deactivated, deleted or expired. Nothing was added | Retrying does not help. That website has no blacklist to add to any more |
 | 409 | `MIN_AGE_REQUIRED` | Not from init: from the call that creates the session from the init token (`GET /verify/v1/requirements/check`, which the widget makes, or `GET /verify/v1/requirements` with a server key). An age verification token was made without `min_age` while the website was in Auto Mode, and the website lost its content category during the token's 10 minutes but still has a manual rule. No session is created. The widget shows the code to the person and offers no retry; its "Return to site" button sends them to your `callback_url` with `status=canceled` and no `token`, so your backend sees that callback or nothing | On a callback with `status=canceled` and no `token`, create a new init token with `min_age` (12 to 25) and send the person to its `verify_url`. Retrying the same token does not help while the website has no content category |
 | 422 | `IDEMPOTENCY_KEY_MISMATCH` | An `Idempotency-Key` reused with a different body | Use a new key for a different request |
 | 429 | — | Rate limited | Back off; honour `Retry-After` |
