@@ -163,6 +163,8 @@ evidence:
 - **Xident ID reuse** (`verification_type: "xident_id"`): a returning user's
   account had already proved the age.
 - **EU wallet** (`verification_type: "eu_wallet"`): the wallet presented the age.
+  The verification widget does not offer the wallet path yet, so this result
+  is rare today. It is still possible, so treat it as a real pass and accept it.
 - **Test mode** (`test: true`): nothing was checked (rule 4 refuses it).
 
 A rule that requires `checks.age.passed` refuses the first two, which are real

@@ -83,7 +83,8 @@ tool adds `access`:
 - `proves_age`: `verified` is true, the result is not a test-key verdict, and
   `checks.age.gate` is present and at least `required_min_age`. It does not
   read `checks.age.passed`, which is false on a Xident ID reuse and an EU
-  wallet pass. An `id_verification` result has no gate and never proves an age.
+  wallet pass (the widget does not offer the wallet path yet, but the result
+  is possible). An `id_verification` result has no gate and never proves an age.
 - `same_user`: `external_user_id` is `expected_user_id`.
 - `test`, and `granted` (both checks pass).
 
