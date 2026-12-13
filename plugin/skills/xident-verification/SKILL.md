@@ -163,10 +163,12 @@ evidence:
 - **Xident ID reuse** (`verification_type: "xident_id"`): a returning user's
   account had already proved the age.
 - **EU wallet** (`verification_type: "eu_wallet"`): the wallet presented the age.
+  Not produced today: the wallet path is planned, and no live session ends
+  with this value yet. The value stays in the v1 shape, so accept it.
 - **Test mode** (`test: true`): nothing was checked (rule 4 refuses it).
 
 A rule that requires `checks.age.passed` refuses the first two, which are real
-passes.
+passes (the EU wallet one once the wallet path ships).
 
 ```js
 const REQUIRED_MIN_AGE = 18;                       // your setting, 12 to 25
