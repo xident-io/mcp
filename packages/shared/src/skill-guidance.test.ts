@@ -28,7 +28,15 @@ describe("plugin skill access rule", () => {
   });
 
   it("names the three successes whose checks.age.passed is false, and never requires it in code", () => {
-    for (const phrase of ["xident_id", "eu_wallet", "Test mode"]) expect(skill, phrase).toContain(phrase);
+    // The bullets themselves, not the bare values: "eu_wallet" also appears in
+    // the example JSON, so a keyword check would pass with a bullet deleted.
+    for (const bullet of [
+      '- **Xident ID reuse** (`verification_type: "xident_id"`)',
+      '- **EU wallet** (`verification_type: "eu_wallet"`)',
+      "- **Test mode** (`test: true`)",
+    ]) {
+      expect(skill, bullet).toContain(bullet);
+    }
     expect(skill).not.toMatch(/age\??\.passed\s*===\s*true/);
   });
 

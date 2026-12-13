@@ -38,7 +38,7 @@ apply the access checks of SKILL.md (Step 3, "Deciding access") to `data`:
 `external_user_id` is the user you started the verification for, `verified`
 is `true`, `checks.age.gate` is present and at least your own required age
 (not `checks.age.passed`, which is false on a Xident ID reuse and an EU wallet
-pass; an EU wallet pass is not produced today, the wallet path is planned), and
+pass; the widget does not offer the wallet path yet, but the result is possible), and
 `test` is not `true`.
 
 ## Signature

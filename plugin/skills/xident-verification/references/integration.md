@@ -56,8 +56,8 @@ Grant access only after the checks in SKILL.md (Step 3, "Deciding access"):
 `verified`, `external_user_id` equal to your own user, `checks.age.gate`
 present and at least your own required age (an `id_verification` result has
 no gate), and `test` not `true`. Do not require `checks.age.passed`: it is
-false on a Xident ID reuse and an EU wallet pass (an EU wallet pass is not
-produced today; the wallet path is planned).
+false on a Xident ID reuse and an EU wallet pass (the widget does not offer
+the wallet path yet, but the result is possible).
 
 ## GET /verify/v1/status/{token}
 

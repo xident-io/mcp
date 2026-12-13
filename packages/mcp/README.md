@@ -32,7 +32,8 @@ alone is not a grant: pass `expected_user_id` (the user your backend started
 the verification for) and `required_min_age` (your own setting, 12 to 25) and
 the tool adds `access` with `proves_age` (verified, not a test-key verdict,
 `checks.age.gate` present and at least `required_min_age`; `checks.age.passed`
-is not read, because it is false on a Xident ID reuse and an EU wallet pass),
+is not read, because it is false on a Xident ID reuse and an EU wallet pass;
+the widget does not offer the wallet path yet, but the result is possible),
 `same_user` (`external_user_id` matches), `test` and `granted`. This server has
 no opt-in for test-key verdicts: they never grant.
 
