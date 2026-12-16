@@ -55,7 +55,9 @@ parser to ignore unknown fields.
 Grant access only after the checks in SKILL.md (Step 3, "Deciding access"):
 `verified`, `external_user_id` equal to your own user, `checks.age.gate`
 present and at least your own required age (an `id_verification` result has
-no gate), and `test` not `true`. Do not require `checks.age.passed`: it is
+no gate), `test` not `true`, and `website_public_key` equal to your own
+public key (`pk_live_...`/`pk_test_...`, or `akp_...` for an agent OAuth
+session). Do not require `checks.age.passed`: it is
 false on a Xident ID reuse and an EU wallet pass (the widget does not offer
 the wallet path yet, but the result is possible).
 

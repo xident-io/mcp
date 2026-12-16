@@ -155,6 +155,13 @@ when all of these hold:
 4. **`test` is not `true`.** A test key settles every session at once with no
    real check, yet the result is verified and carries a gate. Accept it only in
    local development, behind an explicit setting.
+5. **When `website_public_key` is present, it is your own public key**
+   (`pk_live_...` or `pk_test_...`; for a session started with an agent OAuth
+   token, the `akp_...` key of its grant). It names the website (project) that
+   started the session, so a result of another website of the same account is
+   refused. It is absent on a webhook delivery first queued before the API
+   added the field, and on that delivery's retries and resends. Absent never
+   means another website: then rely on the key or webhook secret you used.
 
 Read the gate, not `checks.age.passed`: three successful results carry
 `checks.age.passed: false` because the session itself captured no new age

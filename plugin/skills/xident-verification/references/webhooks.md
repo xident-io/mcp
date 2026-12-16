@@ -13,7 +13,9 @@
 ```
 
 `data` is byte-identical to what `GET /verify/v1/result/{token}` returns, so one
-parser handles both. `created` is Unix **seconds**, not an ISO string.
+parser handles both. The one exception is `website_public_key`: a delivery
+first queued before the API added it, and that delivery's retries and resends,
+do not carry it. `created` is Unix **seconds**, not an ISO string.
 
 ## Event types
 
@@ -38,8 +40,9 @@ apply the access checks of SKILL.md (Step 3, "Deciding access") to `data`:
 `external_user_id` is the user you started the verification for, `verified`
 is `true`, `checks.age.gate` is present and at least your own required age
 (not `checks.age.passed`, which is false on a Xident ID reuse and an EU wallet
-pass; the widget does not offer the wallet path yet, but the result is possible), and
-`test` is not `true`.
+pass; the widget does not offer the wallet path yet, but the result is possible),
+`test` is not `true`, and `website_public_key`, when present, is your own
+public key (absent never means another website).
 
 ## Signature
 
