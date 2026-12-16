@@ -95,6 +95,17 @@ describe("explainReason", () => {
     expect(e.meaning).not.toContain("matched");
   });
 
+  // api #70 and #120 (plans/ocr-worker-cost-and-final-write.md): a document
+  // check that failed on Xident's side, not a verdict on the subject.
+  it("explains processing_failed as Xident's side, retryable, not billed", () => {
+    const e = explainReason("processing_failed");
+    expect(e.retryable).toBe(true);
+    expect(e.actor).toBe("integrator");
+    expect(e.fix).toContain("support@xident.io");
+    expect(e.meaning).toContain("not billed");
+    expect(e.meaning).not.toContain("not in the local table");
+  });
+
   it("marks capture problems retryable by the end user", () => {
     expect(explainReason("liveness_failed")).toMatchObject({ retryable: true, actor: "end_user" });
   });

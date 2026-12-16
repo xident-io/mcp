@@ -57,6 +57,12 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     fix: "Start a new verification. If it repeats, contact support@xident.io: the cause is on Xident's side.",
     retryable: true,
   },
+  processing_failed: {
+    meaning: "The document check could not finish because of an error or a crash on Xident's side, so the session failed. It is not billed.",
+    actor: "integrator",
+    fix: "Let the subject retake, or start a new verification. If it repeats, contact support@xident.io: the cause is on Xident's side.",
+    retryable: true,
+  },
 };
 
 /** Explain a reason code. Unknown codes return a safe, honest fallback. */
