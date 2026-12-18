@@ -2919,7 +2919,7 @@
             }
           },
           "409": {
-            "description": "Conflict",
+            "description": "MIN_AGE_REQUIRED: the init token has no min_age and the website does not use Auto Mode; no session is created. Create a new init token with min_age.",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -3003,7 +3003,7 @@
             }
           },
           "409": {
-            "description": "Conflict",
+            "description": "MIN_AGE_REQUIRED: the init token has no min_age and the website does not use Auto Mode; no session is created. Create a new init token with min_age.",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -3030,7 +3030,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Returns the verification verdict for a session, as the site owner's secret key sees it. `status` is a VERDICT, not a lifecycle marker: `success` means the user PASSED. A session that ran to the end of the flow but missed the age threshold is `failed`, with `reason` explaining why. Possible `status` values: `pending`, `in_progress`, `success`, `failed`, `canceled` (single L), `expired`, `pending_tenant_review`, `awaiting_retake`, `retaken`. Linking a portal account (Xident ID) to a passed verification does not change its status: it stays `success`. `external_user_id` echoes the `user_id` supplied at init so the session can be correlated to your own user server-side \u2014 do not correlate on the browser callback, which is unsigned. Requires a server-side credential: a secret key (`sk_live_` or `sk_test_`), an agent key (`ak_live_` or `ak_test_`), or an agent OAuth access token (`xat_`). An agent key or access token needs the `verification:read` scope. A public key gets 403 SECRET_KEY_REQUIRED. A key reads only sessions of its own mode: a test key (`sk_test_`, `ak_test_`) reads test sessions, a live credential reads live sessions, and a token of the other mode answers 404 NOT_FOUND with the same body as an unknown token. A key also reads only sessions of its own website (the project the key belongs to): a token of another website of the same account answers 404 NOT_FOUND with the same body as an unknown token. A static agent key (`ak_live_` or `ak_test_`) is the private key of its project: a project created with scopes has a public key and an agent key, and no secret key. So the agent key reads every session started with its project's public key. An agent OAuth access token (`xat_`) belongs to the key row its grant created, so it reads only the sessions started under the same grant. A refreshed token keeps the grant; a new consent creates a new grant, and the sessions of the old grant then answer 404 NOT_FOUND to the tokens of the new one. This is the ONE tenant-facing shape: identical regardless of caller, and mirrored verbatim into every webhook's `data` field.",
+        "description": "Returns the verification verdict for a session, as the site owner's secret key sees it. `status` is a VERDICT, not a lifecycle marker: `success` means the user PASSED. A session that ran to the end of the flow but missed the age threshold is `failed`, with `reason` explaining why. Possible `status` values: `pending`, `in_progress`, `success`, `failed`, `canceled` (single L), `expired`, `pending_tenant_review`, `awaiting_retake`, `retaken`. Linking a portal account (Xident ID) to a passed verification does not change its status: it stays `success`. `external_user_id` echoes the `user_id` supplied at init so the session can be correlated to your own user server-side \u2014 do not correlate on the browser callback, which is unsigned. Requires a server-side credential: a secret key (`sk_live_` or `sk_test_`), an agent key (`ak_live_` or `ak_test_`), or an agent OAuth access token (`xat_`). An agent key or access token needs the `verification:read` scope. A public key gets 403 SECRET_KEY_REQUIRED. A key reads only sessions of its own mode: a test key (`sk_test_`, `ak_test_`) reads test sessions, a live credential reads live sessions, and a token of the other mode answers 404 NOT_FOUND with the same body as an unknown token. A key also reads only sessions of its own website (the project the key belongs to): a token of another website of the same account answers 404 NOT_FOUND with the same body as an unknown token. A static agent key (`ak_live_` or `ak_test_`) is the private key of its project: a project created with scopes has a public key and an agent key, and no secret key. So the agent key reads every session started with its project's public key. An agent OAuth access token (`xat_`) belongs to the key row its grant created, so it reads only the sessions started under the same grant. A refreshed token keeps the grant; a new consent creates a new grant, and the sessions of the old grant then answer 404 NOT_FOUND to the tokens of the new one. `website_public_key` names the website (project) that started the session by its public key (`pk_live_...` or `pk_test_...`); for a session started with an agent OAuth access token it is the `akp_...` public key of the token's grant. Check that it equals your own public key. Webhook `data` carries it too, except on a delivery first queued before the field was added and on that delivery's retries and resends: an absent key never means another website. This is the ONE tenant-facing shape: identical regardless of caller, and mirrored verbatim into every webhook's `data` field.",
         "produces": [
           "application/json"
         ],
@@ -5463,6 +5463,10 @@
         "verified": {
           "description": "the one value to base access control on; set by the server from status, never taken from a client",
           "type": "boolean"
+        },
+        "website_public_key": {
+          "description": "the public key of the website (project) that started the session: pk_live_... or pk_test_..., or the akp_... key of the grant for a session started with an agent OAuth token; if present, check that it equals your own public key; absent on a webhook delivery first queued before this field was added, and on its retries and resends, which never means another website",
+          "type": "string"
         }
       }
     },
