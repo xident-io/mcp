@@ -96,13 +96,21 @@ describe("explainReason", () => {
   });
 
   // api #70 and #120 (plans/ocr-worker-cost-and-final-write.md): a document
-  // check that failed on Xident's side, not a verdict on the subject.
-  it("explains processing_failed as Xident's side, retryable, not billed", () => {
+  // check that ended without a decision, not a verdict on the subject. The OCR
+  // worker writes it for every final failure but three refusals, so the cause
+  // is a fault on Xident's side OR an upload it could not use or find
+  // (image_unreadable, missing_document): the text must name both.
+  it("explains processing_failed as Xident's side or an unusable upload, retryable, not billed", () => {
     const e = explainReason("processing_failed");
     expect(e.retryable).toBe(true);
     expect(e.actor).toBe("integrator");
-    expect(e.fix).toContain("support@xident.io");
     expect(e.meaning).toContain("not billed");
+    expect(e.meaning).toContain("Xident's side");
+    expect(e.meaning).toContain("not a decodable JPEG or PNG");
+    expect(e.meaning).toContain("could no longer find in storage");
+    expect(e.fix).toContain("fresh capture through the widget");
+    expect(e.fix).toContain("send a real JPEG or PNG");
+    expect(e.fix).toContain("support@xident.io");
     expect(e.meaning).not.toContain("not in the local table");
   });
 

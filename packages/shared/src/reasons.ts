@@ -58,9 +58,9 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     retryable: true,
   },
   processing_failed: {
-    meaning: "The document check could not finish because of an error or a crash on Xident's side, so the session failed. It is not billed.",
+    meaning: "The document check ended without a decision, so the session failed. It is not billed. The cause is either an error or a crash on Xident's side, or an uploaded photo the check could not use (not a decodable JPEG or PNG, a broken file, or one the document reader refused) or could no longer find in storage.",
     actor: "integrator",
-    fix: "Let the subject retake, or start a new verification. If it repeats, contact support@xident.io: the cause is on Xident's side.",
+    fix: "Start a retake with a fresh capture through the widget, or start a new verification. If you upload the files yourself, send a real JPEG or PNG. If it repeats with good images, contact support@xident.io.",
     retryable: true,
   },
 };

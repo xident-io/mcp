@@ -13,7 +13,7 @@ Present as `reason` when `status` is `failed`.
 | `document_rejected` | Document unsupported, unreadable, or failed authenticity | end user | Yes — retake, fill the frame, no glare |
 | `dob_unreadable` | Document read, date of birth not extractable | end user | Yes — retake at higher resolution, data page flat |
 | `blacklist_scope_error` | A check on Xident's side could not run safely, so the verification was stopped | Xident | Yes — start a new verification; contact support@xident.io if it repeats |
-| `processing_failed` | The document check could not finish because of an error or a crash on Xident's side, so the session failed. Nothing is billed | Xident | Yes: let the person retake, or start a new verification; contact support@xident.io if it repeats |
+| `processing_failed` | The document check ended without a decision, so the session failed. Nothing is billed. The cause is either an error or a crash on Xident's side, or an uploaded photo the check could not use (not a decodable JPEG or PNG, a broken file, or one the document reader refused) or could no longer find in storage | integrator | Yes: start a retake with a fresh capture through the widget, or a new verification. If you upload the files yourself, send a real JPEG or PNG. Contact support@xident.io if it repeats with good images |
 
 **Never loop on `age_below_threshold` or `blacklist_match`.** They are the
 product working. Retrying wastes money and, on the blacklist path, looks like an
