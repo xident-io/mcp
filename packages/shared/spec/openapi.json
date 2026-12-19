@@ -2147,67 +2147,6 @@
         }
       }
     },
-    "/verify/v1/face/enroll": {
-      "post": {
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "description": "Queues a face enrollment job for a user. The face image is processed asynchronously.",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "tags": [
-          "SDK"
-        ],
-        "summary": "Enroll face for recognition (deprecated \u2014 use /2fa/register)",
-        "deprecated": true,
-        "parameters": [
-          {
-            "description": "Face enrollment request",
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/EnrollRequestDTO"
-            }
-          },
-          {
-            "$ref": "#/parameters/XApiVersion"
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Created",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
     "/verify/v1/feedback": {
       "post": {
         "security": [
@@ -2726,7 +2665,7 @@
             }
           },
           "400": {
-            "description": "MISSING_SESSION (the task was presigned without a verification session), DOCUMENT_NOT_ACCEPTED (the session has no document step, or is a test session), DOCUMENT_ALREADY_SUBMITTED (the session already has a document; one session takes one), SESSION_TERMINAL (the session is closed or past its expiry), MISSING_TOKEN, INVALID_REQUEST or INVALID_VIDEO_GUIDE",
+            "description": "MISSING_SESSION (the task was presigned without a verification session), DOCUMENT_NOT_ACCEPTED (the session has no document step, or is a test session), DOCUMENT_ALREADY_SUBMITTED (the session already has a document; one session takes one), SESSION_TERMINAL (the session is closed or past its expiry), FILE_NOT_UPLOADED (a presigned file is not in the storage; upload it and submit again), FILE_TOO_LARGE (an uploaded file is over the size limit), MISSING_TOKEN, INVALID_REQUEST or INVALID_VIDEO_GUIDE",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -2855,7 +2794,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Creates the verification session from an init token with your server key (sk_live_, sk_test_, ak_live_, ak_test_ or an agent access token) and returns the methods it requires; a public key gets 403 SECRET_KEY_REQUIRED. Send the init token in the X-Init-Token header; it must belong to the project of the key. Every setting of the session comes from that token; query parameters are not read. A test key makes a test session. Without the header: 400 MISSING_INIT_TOKEN. Unknown or expired token: 404. Token of another project: 400 INIT_TOKEN_KEY_MISMATCH. A credential whose mode differs from its project's: 403 KEY_MODE_MISMATCH.",
+        "description": "Creates the verification session from an init token with your server key (sk_live_, sk_test_, ak_live_, ak_test_ or an agent access token) and returns the methods it requires; a public key gets 403 SECRET_KEY_REQUIRED. Send the init token in the X-Init-Token header; it must belong to the project of the key. Every setting of the session comes from that token; query parameters are not read. A test key makes a test session. Without the header: 400 MISSING_INIT_TOKEN. Unknown or expired token: 404. Token of another project: 400 INIT_TOKEN_KEY_MISMATCH. A credential whose mode differs from its project's: 403 KEY_MODE_MISMATCH. In Auto Mode, a request from the United States gets the strictest of the content category's US rules (federal and every state), never a state's own rule: this request comes from your server, so its location is your server's, not your user's. The country is still read from the request.",
         "produces": [
           "application/json"
         ],
@@ -3230,7 +3169,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Marks a session as completed or failed. Records usage event and dispatches webhook. A key reaches only sessions of its own mode: a test key (`pk_test_`, `sk_test_`) a test session, a live key a live session. A session of the other mode answers 404 NOT_FOUND with the same body as an unknown token and is not changed, whether it is still open or already terminal.",
+        "description": "Marks a session as completed or failed. Records usage event and dispatches webhook. A key reaches only sessions of its own mode: a test key (`pk_test_`, `sk_test_`) a test session, a live key a live session. A session of the other mode answers 404 NOT_FOUND with the same body as an unknown token and is not changed, whether it is still open or already terminal. While a document check of the session is running, a request with status `canceled` or `failed` does not end the session: it answers 200 with the status unchanged (`pending` or `in_progress`) and `completed: false`, and the check then decides the session. Read `status` in the answer; the result API and the webhook carry the decision.",
         "consumes": [
           "application/json"
         ],
@@ -3303,7 +3242,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Erases every stored file of a verification session: the document photos, selfies and tilt video of every document attempt, every stored version. It also erases the files of every retake session created from this session that exists when the call runs (not the session it was retaken from); a retake created after the call keeps its own new uploads until a later call erases them. Answers `deleted: true` only when a listing of the storage finds nothing left, also when the session never stored a file. Requires a secret key (`sk_live_` or `sk_test_`); a public key gets 403 SECRET_KEY_REQUIRED, an agent key or token 403 AGENT_KEY_FORBIDDEN, and a key reaches only sessions of its own mode and its own website (404 otherwise, the same body as an unknown session). 503: storage is not reachable, or files are still listed; retry. A file uploaded after this call with an upload link issued before it (links last 15 minutes) is deleted within 24 hours of the upload link's creation. This call does not end the session: if the person declined, end the session first (`PATCH /verify/v1/sessions/{id}/complete` with status `canceled`), because an open session can still receive uploads; those are also deleted within 24 hours of their upload link's creation. A session whose document is still being checked or waiting for a review when its files are deleted never passes: where it would have passed, it fails with reason `files_erased` and keeps no face template. The same holds for a document submitted to the session after this call. The verification result and the face template are not files and are not deleted here.",
+        "description": "Erases every stored file of a verification session: the document photos, selfies and tilt video of every document attempt, every stored version. It also erases the files of every retake session created from this session that exists when the call runs (not the session it was retaken from); a retake created after the call keeps its own new uploads until a later call erases them. Answers `deleted: true` only when a listing of the storage finds nothing left, also when the session never stored a file. Requires a secret key (`sk_live_` or `sk_test_`); a public key gets 403 SECRET_KEY_REQUIRED, an agent key or token 403 AGENT_KEY_FORBIDDEN, and a key reaches only sessions of its own mode and its own website (404 otherwise, the same body as an unknown session). 503: storage is not reachable, or files are still listed; retry. A file uploaded after this call with an upload link issued before it (links last 15 minutes) is deleted within 24 hours of the upload link's creation. This call does not end the session: if the person declined, end the session first (`PATCH /verify/v1/sessions/{id}/complete` with status `canceled`), because an open session can still receive uploads; those are also deleted within 24 hours of their upload link's creation. While a document check of the session is running, that cancel does not end the session: it answers 200 with the status unchanged (`pending` or `in_progress`) and `completed: false`, and the check then decides the session. Read `status` in the answer; the result API and the webhook carry the decision. A session whose document is still being checked or waiting for a review when its files are deleted never passes: where it would have passed, it fails with reason `files_erased` and keeps no face template. The same holds for a document submitted to the session after this call. The verification result and the face template are not files and are not deleted here.",
         "produces": [
           "application/json"
         ],
@@ -4704,22 +4643,6 @@
         },
         "performed": {
           "type": "boolean"
-        }
-      }
-    },
-    "EnrollRequestDTO": {
-      "type": "object",
-      "required": [
-        "image",
-        "user_id"
-      ],
-      "properties": {
-        "image": {
-          "description": "Base64 encoded image",
-          "type": "string"
-        },
-        "user_id": {
-          "type": "string"
         }
       }
     },
