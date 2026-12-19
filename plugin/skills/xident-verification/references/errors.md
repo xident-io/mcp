@@ -36,7 +36,7 @@ a non-retryable failure and check the changelog.
 | 403 | `AGENT_KEY_CANNOT_USE_FACE_2FA` | `POST /verify/v1/2fa/verify` or `GET /verify/v1/2fa/users/{user_id}` called with an agent credential (`ak_`, `xat_`). An agent key cannot register faces, so it has no enrollment | Call face 2FA from your server with the website's secret key (`sk_`) |
 | 403 | `AGENT_KEY_FORBIDDEN` | An agent credential (`ak_`, `xat_`) called an operation no agent may do: face 2FA register or delete, any blacklist call (list, add or remove), any `/verify/v1/tokens` call (create, list, read or delete), or `DELETE /verify/v1/sessions/{id}/files` | Use the website's secret key (`sk_`), held by your own server. No scope grants these. A new website is created in the dashboard, not with a key |
 | 403 | `WEBSITE_KEY_CANNOT_CREATE_WEBSITE` | `POST /verify/v1/tokens` called with a website key. A website key cannot create another website | Create websites (projects) in the dashboard |
-| 402 | `ALLOWANCE_EXHAUSTED` | Included volume used up | Buy a pack or change tier — a human, in billing settings |
+| 402 | `ALLOWANCE_EXHAUSTED` | Included volume used up | Change the plan, or contact support@xident.io — a human, in billing settings |
 | 402 | `BUDGET_EXCEEDED` | Account hit a self-imposed spend budget | Raise or remove it in billing settings |
 | 402 | `PAYMENT_REQUIRED` | Account suspended. The API sends this code only for a suspended account | A human contacts support@xident.io to restore the account. Retrying does not help |
 | 404 | — | No such token for this website | A token belongs to the website (project) whose key created it, and expires. Another website's token answers the same as an unknown one |
