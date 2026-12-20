@@ -15,6 +15,13 @@ describe("toAgentError", () => {
       .not.toEqual(toAgentError(402, { code: "ALLOWANCE_EXHAUSTED" }).fix);
   });
 
+  it("names both remedies for a return address outside the website's own domains", () => {
+    const e = toAgentError(403, { error: { code: "CALLBACK_DOMAIN_NOT_ALLOWED", message: "x" } });
+    expect(e.fix).toContain("Domains list");
+    expect(e.fix).toContain("success_url or failed_url");
+    expect(e.retryable).toBe(false);
+  });
+
   it("marks 429 and 5xx retryable, and 4xx not", () => {
     expect(toAgentError(429, {}).retryable).toBe(true);
     expect(toAgentError(503, {}).retryable).toBe(true);

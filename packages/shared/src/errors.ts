@@ -37,6 +37,10 @@ const GUIDANCE: Record<string, { fix: string; retryable: boolean }> = {
     fix: "Creating a session needs a server key (sk_live_, sk_test_, ak_live_ or ak_test_). A public key (pk_) cannot create one. Configure a server key; never put it in a browser or a mobile app.",
     retryable: false,
   },
+  CALLBACK_DOMAIN_NOT_ALLOWED: {
+    fix: "A return address leads to a domain that is not on the website's Domains list, and the website allows only its own domains. Correct callback_url, success_url or failed_url. If the domain belongs to the website, a human adds it on the website's page in the dashboard.",
+    retryable: false,
+  },
   MISSING_CALLBACK_URL: {
     fix: "Send callback_url: the HTTPS address (or http://localhost in development) the widget returns the person to.",
     retryable: false,
