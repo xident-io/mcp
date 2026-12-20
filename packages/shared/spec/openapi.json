@@ -2511,7 +2511,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Generates presigned S3 URLs for uploading document images and selfies for OCR processing.",
+        "description": "Generates presigned S3 URLs for uploading document images and selfies for OCR processing. A verification gets at most 10 sets of links. After that, a request with the same document type and the same files gets new links for the newest set that is not submitted yet.",
         "consumes": [
           "application/json"
         ],
@@ -2544,7 +2544,7 @@
             }
           },
           "400": {
-            "description": "MISSING_SESSION (no verification_session_id), DOCUMENT_NOT_ACCEPTED (the session has no document step, or is a test session), SESSION_TERMINAL, MISSING_DOCUMENT_TYPE, MISSING_FILES, MISSING_DOCUMENT_FRONT, INVALID_FILE_TYPE or INVALID_PRESIGN_REQUEST",
+            "description": "MISSING_SESSION (no verification_session_id), DOCUMENT_NOT_ACCEPTED (the session has no document step, or is a test session), SESSION_TERMINAL (the session is over or past its expiry), UPLOAD_LINK_LIMIT (the session has 10 sets of links and none with the same files), MISSING_DOCUMENT_TYPE, MISSING_FILES, MISSING_DOCUMENT_FRONT, INVALID_FILE_TYPE or INVALID_PRESIGN_REQUEST",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -2874,7 +2874,7 @@
     },
     "/verify/v1/requirements/check": {
       "get": {
-        "description": "Creates the verification session from an init token and returns the methods it requires. Send your public key (pk_live_ or pk_test_) in the X-API-Key header; a secret key is refused with 401. Send the init token from the verify_url (?t=xit_...) in the X-Init-Token header; it must belong to the same project. Every setting of the session (minimum age, purpose, verification mode, user id, liveness difficulty, locale, theme, data match) comes from that token; query parameters are not read. Without the header: 400 MISSING_INIT_TOKEN. Unknown or expired token: 404. Token of another project: 400 INIT_TOKEN_KEY_MISMATCH. When the account may not start a new session no session is created: 402 ALLOWANCE_EXHAUSTED (included Checks used up), 402 BUDGET_EXCEEDED (the monthly budget set as a hard stop is reached) or 402 PAYMENT_REQUIRED (account suspended); 503 when the account status cannot be read.",
+        "description": "Creates the verification session from an init token and returns the methods it requires. Send your public key (pk_live_ or pk_test_) in the X-API-Key header; a secret key is refused with 401. Send the init token from the verify_url (?t=xit_...) in the X-Init-Token header; it must belong to the same project. Every setting of the session (minimum age, purpose, verification mode, user id, liveness difficulty, locale, theme, data match) comes from that token; query parameters are not read. Without the header: 400 MISSING_INIT_TOKEN. Unknown or expired token: 404. Token of another project: 400 INIT_TOKEN_KEY_MISMATCH. When the account may not start a new session no session is created: 402 ALLOWANCE_EXHAUSTED (included Checks used up), 402 BUDGET_EXCEEDED (the monthly budget set as a hard stop is reached) or 402 PAYMENT_REQUIRED (account suspended); 503 when the account status cannot be read. A session counts in the request limits of your public key (per visitor, and for all visitors together): over a limit 429 TOO_MANY_REQUESTS and no session.",
         "produces": [
           "application/json"
         ],
@@ -2943,6 +2943,12 @@
           },
           "409": {
             "description": "MIN_AGE_REQUIRED: the init token has no min_age and the website does not use Auto Mode; no session is created. Create a new init token with min_age.",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -3601,7 +3607,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Starts a new attempt linked to the given session: returns a new session token in the same retake chain, and the widget restarts capture against it. Refused with 409 RETAKE_NOT_ALLOWED when the session's status is success, canceled, retaken or expired; when it is a test session; when the tenant's current plan has no document path and the session has a document step, mandatory or optional (a retake runs exactly the checks of the session it retakes, never a shorter list); or, once the age check strictness is in use, when the session has no stored age check strictness (created before that setting, or its details deleted after 90 days) and can pass without a document, through a camera age check, the optional document fallback or a wallet; every other status can be retaken. A retake keeps the age check strictness and age-model head of the session it retakes, even if the tenant changed the setting since. Refused with 409 RETAKE_LIMIT_EXCEEDED after 3 retakes in one chain. Answers 500 when the server cannot read the tenant's plan; the retake can be tried again.",
+        "description": "Starts a new attempt linked to the given session: returns a new session token in the same retake chain, and the widget restarts capture against it. Refused with 409 RETAKE_NOT_ALLOWED when the session's status is success, canceled, retaken or expired; when it is a test session; when the tenant's current plan has no document path and the session has a document step, mandatory or optional (a retake runs exactly the checks of the session it retakes, never a shorter list); or, once the age check strictness is in use, when the session has no stored age check strictness (created before that setting, or its details deleted after 90 days) and can pass without a document, through a camera age check, the optional document fallback or a wallet; every other status can be retaken. A retake keeps the age check strictness and age-model head of the session it retakes, even if the tenant changed the setting since. Refused with 409 RETAKE_LIMIT_EXCEEDED when the verification has no retry left: the website allows 1, 2 or 3 retries in one verification (max_verification_attempts), and a retry that a reviewer asked for may go above the website's number, never above 3 in all. A retake after a fault of ours in the document step, for example when the document reader was down, is free as long as nothing was decided and the visitor did not end the session first: it does not use up a retry and works with none left, until the verification has 8 sessions. The reasons for RETAKE_NOT_ALLOWED refuse it too. The body is optional. With retake_key, a random text of the caller's own, the request is safe to repeat: when the answer got lost, the same request gets the session that the first one made, not a 409. Answers 500 when the server cannot read the tenant's plan, the website's number of retries or the failed document step; the retake can be tried again.",
         "consumes": [
           "application/json"
         ],
@@ -3619,6 +3625,14 @@
             "name": "token",
             "in": "path",
             "required": true
+          },
+          {
+            "description": "Optional: the key that makes the request safe to repeat",
+            "name": "request",
+            "in": "body",
+            "schema": {
+              "$ref": "#/definitions/retakeRequest"
+            }
           },
           {
             "$ref": "#/parameters/XApiVersion"
@@ -3643,6 +3657,12 @@
               ]
             }
           },
+          "400": {
+            "description": "INVALID_RETAKE_KEY: retake_key is not 16 to 64 letters, digits, - or _; INVALID_REQUEST: the body is not JSON, or retake_key is not a text",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
           "404": {
             "description": "session not found / wrong tenant",
             "schema": {
@@ -3656,7 +3676,7 @@
             }
           },
           "500": {
-            "description": "the tenant's plan could not be read; try again",
+            "description": "the tenant's plan, the website's number of retries or the failed document step could not be read; try again",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -4519,6 +4539,7 @@
           "type": "integer"
         },
         "passed": {
+          "description": "whether an age check of this session was passed. Always false when the document check found a person below the minimum age, also when the camera check was passed before",
           "type": "boolean"
         },
         "performed": {
@@ -4582,6 +4603,7 @@
       ],
       "properties": {
         "reason": {
+          "description": "optional, for failed and canceled: liveness_failed or client_unspecified. Anything else is stored as client_unspecified",
           "type": "string"
         },
         "status": {
@@ -5275,7 +5297,7 @@
           "type": "string"
         },
         "remaining_attempts": {
-          "description": "failed sessions started with a user_id only: the project's max_verification_attempts minus the retakes before this session in its retake chain, at least 0; informational, the server allows at most 3 retakes per chain and a new session starts a new chain",
+          "description": "failed sessions started with a user_id only: the retries that the server still counts as available in this verification, the website's max_verification_attempts minus the retries already used, at least 0; a retry after a fault of ours is not counted and can still work at 0 (the answer of the retake decides), and at most 7 retries of any kind fit into one verification; a new verification starts the count again",
           "type": "integer"
         },
         "status": {
@@ -6094,7 +6116,7 @@
           "type": "string"
         },
         "max_attempts": {
-          "description": "the maximum number of verification attempts set for the website",
+          "description": "how many times a person may try again after the first try in one verification: 1, 2 or 3, set for the website",
           "type": "integer"
         },
         "methods": {
@@ -6129,7 +6151,7 @@
           "type": "string"
         },
         "remaining_attempts": {
-          "description": "max_attempts minus the retakes before this session in its retake chain, at least 0; informational, the server allows at most 3 retakes per chain and a new session starts a new chain",
+          "description": "the retries that the server still counts as available in this verification: max_attempts minus the retries already used, at least 0; a retry after a fault of ours is not counted and can still work at 0 (the answer of the retake decides), and at most 7 retries of any kind fit into one verification; a new verification starts the count again",
           "type": "integer"
         },
         "rule_name": {
@@ -6143,6 +6165,16 @@
         "theme": {
           "description": "the widget's default theme for this session: light, dark or system, from the init token's theme, or system when it is empty or not one of these; always present",
           "type": "string"
+        }
+      }
+    },
+    "retakeRequest": {
+      "type": "object",
+      "properties": {
+        "retake_key": {
+          "description": "Makes the request safe to repeat: a random text of the\ncaller's own, the same one for every repeat of the same retake. 16 to 64\nletters, digits, \"-\" or \"_\". The same key gets the same new session.",
+          "type": "string",
+          "example": "b7c1f0a2-5d3e-4a68-9c55-0f2f7f1f6a10"
         }
       }
     },
