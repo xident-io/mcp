@@ -209,10 +209,10 @@ the decision. The MCP result tools apply these checks when you pass
 | `in_progress` | Under way |
 | `success` | Completed: read `verified`, then apply the access checks above |
 | `failed` | Completed and did not pass — read `reason` |
-| `expired` | Not completed in time |
-| `canceled` | Abandoned by the user (**one `l`**) |
-| `pending_tenant_review` | Awaiting review by your staff |
-| `awaiting_retake` | Your staff asked for a new capture |
+| `expired` | Not completed in time, or nobody decided a review or started a retake in time |
+| `canceled` | Abandoned by the user (**one `l`**). On the callback it can also mean that the person left while a review is open: then `xident_review=pending` is there too, and the result says `pending_tenant_review` |
+| `pending_tenant_review` | Awaiting the decision of a reviewer |
+| `awaiting_retake` | A reviewer asked for new photos. Not a refusal: start a new verification, unless the person still has the widget open |
 | `retaken` | New capture submitted |
 
 Treat any status you do not recognise as non-terminal and keep polling. New
@@ -223,9 +223,18 @@ statuses are additive.
 Envelope: `{ id, type, api_version, created, data }` — `data` is byte-identical
 to the result payload. A `session.success` event is not a grant by itself:
 apply the same access checks to `data`. `type` is one of `session.success`, `session.failed`,
-`session.canceled`. (`session.expired` exists but is **not currently emitted**;
-detect expiry yourself.) Subscriptions are per type — subscribing to one does
+`session.canceled`, `session.expired`, `review.created`, `review.approved`,
+`review.rejected`. (`session.expired` is sent when nobody decided a review in
+time or a requested retake was not started, **not** when a person just stops;
+detect that yourself.) Subscriptions are per type — subscribing to one does
 not enrol you in the others.
+
+**A review decision sends only `review.approved` or `review.rejected`, never
+also `session.success` or `session.failed`.** Handle `review.approved` like
+`session.success`, with the same access checks. On `review.rejected` read
+`data.status`: `failed` is the end, `awaiting_retake` asks for new photos.
+All events of one session carry the same `data.token`: find a repeated
+delivery by the event `id`, never by the token.
 
 Header `X-Xident-Signature: t=<unix>,v1=<hex>`.
 

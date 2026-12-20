@@ -69,10 +69,23 @@ the widget uses. Do not use it for your own authorization decisions; use
 
 ## Polling
 
+Prefer webhooks. Poll only as a fallback.
+
 Poll `/result/{token}` with backoff. Terminal statuses: `success`, `failed`,
 `expired`, `canceled`. Everything else may still change.
 
-Prefer webhooks. Poll only as a fallback.
+## The callback while a review is open
+
+A person who goes back to the site while staff check the document comes with
+`status=canceled` and `xident_review=pending`. Read `/result/{token}` on every
+callback value. On `pending_tenant_review`: show "under review", start no new
+verification for that user (it is billed again), do not delete the session's
+files, and wait for `review.approved`, `review.rejected` or `session.expired`.
+Ignore callback parameters you do not know.
+
+`review.rejected` with `data.status` `awaiting_retake` asks for new photos. It
+is not a refusal: start a new verification for that user (billed). The new
+session has a new token.
 
 ## Mobile
 

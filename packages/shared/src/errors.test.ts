@@ -85,6 +85,7 @@ describe("explainReason", () => {
   it("marks a correct refusal as not retryable, so an agent does not loop on it", () => {
     expect(explainReason("age_below_threshold").retryable).toBe(false);
     expect(explainReason("blacklist_match").retryable).toBe(false);
+    expect(explainReason("tenant_rejected_final").retryable).toBe(false);
   });
 
   // api #186 AC9: a fail-closed stop on Xident's side, not a verdict.
@@ -116,6 +117,9 @@ describe("explainReason", () => {
 
   it("marks capture problems retryable by the end user", () => {
     expect(explainReason("liveness_failed")).toMatchObject({ retryable: true, actor: "end_user" });
+    expect(explainReason("review_not_decided").retryable).toBe(true);
+    expect(explainReason("retake_not_started").retryable).toBe(true);
+    expect(explainReason("files_erased").retryable).toBe(true);
   });
 
   it("degrades honestly on an unknown code rather than inventing a meaning", () => {

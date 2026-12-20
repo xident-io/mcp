@@ -60,7 +60,7 @@ export const simulateWebhookTool: ToolDef = {
     url: z.string().url().describe("Target URL — must be localhost or 127.0.0.1"),
     secret: z.string().describe("The webhook signing secret your handler expects"),
     event: z.enum(["session.success", "session.failed", "session.canceled"])
-      .describe("Which lifecycle event to simulate. session.expired exists in the catalog but is never emitted in production, so it is not offered here."),
+      .describe("Which lifecycle event to simulate. Not offered: session.expired, which is sent only when a review or a requested retake ran out of time, and the review events."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   requiresKey: true,

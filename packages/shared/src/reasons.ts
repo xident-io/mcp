@@ -63,6 +63,36 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     fix: "Start a retake with a fresh capture through the widget, or start a new verification. If you upload the files yourself, send a real JPEG or PNG. If it repeats with good images, contact support@xident.io.",
     retryable: true,
   },
+  tenant_approved_review: {
+    meaning: "Not a failure: the session has the status success. The automatic check could not decide, and a reviewer passed the person.",
+    actor: "nobody",
+    fix: "Nothing to fix. Read verified, then apply the usual access checks.",
+    retryable: false,
+  },
+  tenant_rejected_final: {
+    meaning: "A reviewer looked at the document check and failed the person.",
+    actor: "nobody",
+    fix: "This is the decision of a person, not an error. Do not retry automatically.",
+    retryable: false,
+  },
+  review_not_decided: {
+    meaning: "The session has the status expired: the document waited for a reviewer, and nobody decided before the photos were deleted.",
+    actor: "integrator",
+    fix: "Start a new verification. If your own staff review documents, they have less than 24 hours for each one.",
+    retryable: true,
+  },
+  retake_not_started: {
+    meaning: "The session has the status expired: a reviewer asked for new photos, and nobody took them in time.",
+    actor: "end_user",
+    fix: "Start a new verification for that person.",
+    retryable: true,
+  },
+  files_erased: {
+    meaning: "The photos of the session were deleted by a call of your own server before the document check was decided.",
+    actor: "integrator",
+    fix: "Start a new verification, and do not delete the files of a session while it is open or in review.",
+    retryable: true,
+  },
 };
 
 /** Explain a reason code. Unknown codes return a safe, honest fallback. */
