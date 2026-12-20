@@ -72,6 +72,15 @@ the widget uses. Do not use it for your own authorization decisions; use
 Poll `/result/{token}` with backoff. Terminal statuses: `success`, `failed`,
 `expired`, `canceled`. Everything else may still change.
 
+## The callback while a review is open
+
+A person who goes back to the site while staff check the document comes with
+`status=canceled` and `xident_review=pending`. Read `/result/{token}` on every
+callback value. On `pending_tenant_review`: show "under review", start no new
+verification for that user (it is billed again), do not delete the session's
+files, and wait for `review.approved`, `review.rejected` or `session.expired`.
+Ignore callback parameters you do not know.
+
 Prefer webhooks. Poll only as a fallback.
 
 ## Mobile

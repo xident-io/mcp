@@ -24,7 +24,10 @@ do not carry it. `created` is Unix **seconds**, not an ISO string.
 | `session.success` | Verification passed |
 | `session.failed` | Verification explicitly failed |
 | `session.canceled` | Client requested cancellation (one `l`) |
-| `session.expired` | **Reserved — not currently emitted.** Do not wait for it; detect expiry by polling or by your own timeout. |
+| `session.expired` | Nobody decided a review in time (`review_not_decided`), or a requested retake was not started (`retake_not_started`). **Not sent** when a person just stops: detect that by polling or by your own timeout. |
+| `review.created` | A document waits for a decision of your staff |
+| `review.approved` | Your staff passed the person |
+| `review.rejected` | Your staff failed the person, or asked for new photos |
 
 `session.completed` is a deprecated alias for `session.success`, still delivered
 to endpoints that subscribed under the pre-2026-07 name. Do not use it for new

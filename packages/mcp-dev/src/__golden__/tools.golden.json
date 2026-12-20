@@ -243,7 +243,7 @@
             "session.failed",
             "session.canceled"
           ],
-          "description": "Which lifecycle event to simulate. session.expired exists in the catalog but is never emitted in production, so it is not offered here."
+          "description": "Which lifecycle event to simulate. Not offered: session.expired, which is sent only when a review or a requested retake ran out of time, and the review events."
         }
       },
       "required": [

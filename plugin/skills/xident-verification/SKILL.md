@@ -210,7 +210,7 @@ the decision. The MCP result tools apply these checks when you pass
 | `success` | Completed: read `verified`, then apply the access checks above |
 | `failed` | Completed and did not pass — read `reason` |
 | `expired` | Not completed in time |
-| `canceled` | Abandoned by the user (**one `l`**) |
+| `canceled` | Abandoned by the user (**one `l`**). On the callback it can also mean that the person left while a review is open: then `xident_review=pending` is there too, and the result says `pending_tenant_review` |
 | `pending_tenant_review` | Awaiting review by your staff |
 | `awaiting_retake` | Your staff asked for a new capture |
 | `retaken` | New capture submitted |
@@ -223,8 +223,10 @@ statuses are additive.
 Envelope: `{ id, type, api_version, created, data }` — `data` is byte-identical
 to the result payload. A `session.success` event is not a grant by itself:
 apply the same access checks to `data`. `type` is one of `session.success`, `session.failed`,
-`session.canceled`. (`session.expired` exists but is **not currently emitted**;
-detect expiry yourself.) Subscriptions are per type — subscribing to one does
+`session.canceled`, `session.expired`, `review.created`, `review.approved`,
+`review.rejected`. (`session.expired` is sent when nobody decided a review in
+time or a requested retake was not started, **not** when a person just stops;
+detect that yourself.) Subscriptions are per type — subscribing to one does
 not enrol you in the others.
 
 Header `X-Xident-Signature: t=<unix>,v1=<hex>`.
