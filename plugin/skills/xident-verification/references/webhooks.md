@@ -25,9 +25,9 @@ do not carry it. `created` is Unix **seconds**, not an ISO string.
 | `session.failed` | Verification explicitly failed |
 | `session.canceled` | Client requested cancellation (one `l`) |
 | `session.expired` | Nobody decided a review in time (`review_not_decided`), or a requested retake was not started (`retake_not_started`). **Not sent** when a person just stops: detect that by polling or by your own timeout. |
-| `review.created` | A document waits for a decision of your staff |
-| `review.approved` | Your staff passed the person |
-| `review.rejected` | Your staff failed the person, or asked for new photos |
+| `review.created` | A document waits for the decision of a reviewer (your staff, or Xident's) |
+| `review.approved` | The reviewer passed the person. **No `session.success` follows** |
+| `review.rejected` | `data.status` is `failed`: the reviewer failed the person, and no `session.failed` follows. `awaiting_retake`: the reviewer asked for new photos, this is not a refusal |
 
 `session.completed` is a deprecated alias for `session.success`, still delivered
 to endpoints that subscribed under the pre-2026-07 name. Do not use it for new
@@ -121,9 +121,16 @@ function verify_xident_webhook(string $rawBody, string $header, string $secret, 
 ## Responding
 
 Return `2xx` quickly. Do the work asynchronously. A non-2xx is retried with
-backoff, so handlers must be idempotent — key on `data.token`.
+backoff, so handlers must be idempotent — key on the event `id` (also in the
+`X-Xident-Delivery` header). Do not key on `data.token`: `review.created` and
+the later `review.approved` carry the same token, and you would skip the
+decision as a repeat.
+
+A person can have more than one session. Keep the token of the newest one you
+started and ignore events of older ones, so that a late `session.expired` does
+not take away access that a newer session gave.
 
 ## Replay protection
 
-Reject signatures outside the tolerance window (300s is typical) and record
-tokens you have already processed.
+Reject signatures outside the tolerance window (300s is typical) and record the
+event `id`s you have already processed.

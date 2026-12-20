@@ -69,6 +69,8 @@ the widget uses. Do not use it for your own authorization decisions; use
 
 ## Polling
 
+Prefer webhooks. Poll only as a fallback.
+
 Poll `/result/{token}` with backoff. Terminal statuses: `success`, `failed`,
 `expired`, `canceled`. Everything else may still change.
 
@@ -81,7 +83,9 @@ verification for that user (it is billed again), do not delete the session's
 files, and wait for `review.approved`, `review.rejected` or `session.expired`.
 Ignore callback parameters you do not know.
 
-Prefer webhooks. Poll only as a fallback.
+`review.rejected` with `data.status` `awaiting_retake` asks for new photos. It
+is not a refusal: start a new verification for that user (billed). The new
+session has a new token.
 
 ## Mobile
 

@@ -2,7 +2,8 @@
 
 ## Verification reasons
 
-Present as `reason` when `status` is `failed`.
+Present as `reason` when `status` is `failed`, and for the review rows below also
+with the status named there.
 
 | Reason | Meaning | Who acts | Retry? |
 |---|---|---|---|
@@ -14,6 +15,11 @@ Present as `reason` when `status` is `failed`.
 | `dob_unreadable` | Document read, date of birth not extractable | end user | Yes — retake at higher resolution, data page flat |
 | `blacklist_scope_error` | A check on Xident's side could not run safely, so the verification was stopped | Xident | Yes — start a new verification; contact support@xident.io if it repeats |
 | `processing_failed` | The document check ended without a decision, so the session failed. Nothing is billed. The cause is either an error or a crash on Xident's side, or an uploaded photo the check could not use (not a decodable JPEG or PNG, a broken file, or one the document reader refused) or could no longer find in storage | integrator | Yes: start a retake with a fresh capture through the widget, or a new verification. If you upload the files yourself, send a real JPEG or PNG. Contact support@xident.io if it repeats with good images |
+| `tenant_approved_review` | Status `success`: a reviewer passed the person. Not a failure | nobody | **No** — nothing to retry |
+| `tenant_rejected_final` | A reviewer failed the person | nobody | **No** — a person decided |
+| `review_not_decided` | Status `expired`: nobody decided the review before the photos were deleted | integrator | Yes — start a new verification |
+| `retake_not_started` | Status `expired`: a reviewer asked for new photos and nobody took them in time | end user | Yes — start a new verification |
+| `files_erased` | The photos of the session were deleted on your request before it was decided | integrator | Yes — start a new verification, and do not delete files while a review is open |
 
 **Never loop on `age_below_threshold` or `blacklist_match`.** They are the
 product working. Retrying wastes money and, on the blacklist path, looks like an
