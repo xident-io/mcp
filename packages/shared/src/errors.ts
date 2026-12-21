@@ -38,7 +38,7 @@ const GUIDANCE: Record<string, { fix: string; retryable: boolean }> = {
     retryable: false,
   },
   CALLBACK_DOMAIN_NOT_ALLOWED: {
-    fix: "A return address leads to a domain that is not on the website's Domains list, and the website allows only its own domains. Correct callback_url, success_url or failed_url. If the domain belongs to the website, a human adds it on the website's page in the dashboard.",
+    fix: "A return address leads to a domain that is not on the Domains list of the website whose key made this call, and that website allows only its own domains. Correct callback_url, success_url or failed_url. If the domain belongs to the website, a human adds it on that website's page in the dashboard (a website made for an agent has its own list). Do not switch the domain check off to make this call pass.",
     retryable: false,
   },
   MISSING_CALLBACK_URL: {

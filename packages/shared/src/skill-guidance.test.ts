@@ -120,3 +120,23 @@ describe("plugin skill: session-call refusals and the suspension code", () => {
     }
   });
 });
+
+/**
+ * A website can allow only its own domains as return addresses (api
+ * handlers/verify/init.go, 403 CALLBACK_DOMAIN_NOT_ALLOWED). The remedy is a
+ * security text: an agent that tells the owner to switch the check off opens
+ * the way for a foreign address. So the whole row is pinned, not keywords.
+ */
+describe("plugin skill on a refused return address", () => {
+  it("gives the whole row of the error table", () => {
+    expect(errors).toContain(
+      "| 403 | `CALLBACK_DOMAIN_NOT_ALLOWED` | `callback_url`, `success_url` or `failed_url` leads to a domain that is not on the Domains list of the website whose key made the call, and that website allows only its own domains | Correct the address. If the domain is the website's own, a human adds it on that website's page in the dashboard. Do not switch the domain check off to make the call pass |",
+    );
+  });
+
+  it("names the code, its status and its cause where init is described", () => {
+    expect(integration.replace(/\s+/g, " ")).toContain(
+      "403 `CALLBACK_DOMAIN_NOT_ALLOWED` when the website allows only its own domains and a return address leads elsewhere",
+    );
+  });
+});
