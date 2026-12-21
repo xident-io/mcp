@@ -36,8 +36,10 @@ them, so they must be decided on your server.
 
 **Refusals:** 400 `MISSING_USER_ID`, 400 `INVALID_MIN_AGE`, 400
 `INVALID_VERIFICATION_MODE`, 400 `INVALID_LIVENESS_DIFFICULTY`, 403
-`SECRET_KEY_REQUIRED`, and 422 `IDEMPOTENCY_KEY_MISMATCH` when an
-`Idempotency-Key` is reused with a different body.
+`SECRET_KEY_REQUIRED`, 403 `CALLBACK_DOMAIN_NOT_ALLOWED` when the website
+allows only its own domains and a return address leads elsewhere, and 422
+`IDEMPOTENCY_KEY_MISMATCH` when an `Idempotency-Key` is reused with a
+different body.
 
 **Response 201:** `{ "success": true, "data": { "token", "verify_url" }, "meta": {} }`
 

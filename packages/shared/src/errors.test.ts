@@ -15,6 +15,17 @@ describe("toAgentError", () => {
       .not.toEqual(toAgentError(402, { code: "ALLOWANCE_EXHAUSTED" }).fix);
   });
 
+  it("names both remedies for a return address outside the website's own domains", () => {
+    const e = toAgentError(403, { error: { code: "CALLBACK_DOMAIN_NOT_ALLOWED", message: "x" } });
+    expect(e.code).toBe("CALLBACK_DOMAIN_NOT_ALLOWED");
+    expect(e.retryable).toBe(false);
+    // The whole text: a softer version ("add it yourself", "switch the check
+    // off") would send visitors and their result tokens to any address.
+    expect(e.fix).toBe(
+      "A return address leads to a domain that is not on the Domains list of the website whose key made this call, and that website allows only its own domains. Correct callback_url, success_url or failed_url. If the domain belongs to the website, a human adds it on that website's page in the dashboard (a website made for an agent has its own list). Do not switch the domain check off to make this call pass.",
+    );
+  });
+
   it("marks 429 and 5xx retryable, and 4xx not", () => {
     expect(toAgentError(429, {}).retryable).toBe(true);
     expect(toAgentError(503, {}).retryable).toBe(true);
