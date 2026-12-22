@@ -22,7 +22,7 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-async function call(name: string, args: Json, key: string, f: ReturnType<typeof vi.fn>): Promise<{ payload: Json; isError: boolean }> {
+async function call(name: string, args: Json | undefined, key: string, f: ReturnType<typeof vi.fn>): Promise<{ payload: Json; isError: boolean }> {
   const ctx = contextFromEnv({ XIDENT_API_KEY: key, XIDENT_BASE_URL: "https://api.test" }, f as never);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "tools-call-test", version: "0.0.0" });
@@ -151,5 +151,25 @@ describe("xident_get_result access check through tools/call", () => {
       expect(payload, JSON.stringify(args)).toMatchObject({ error: true, status: 400, code: "INVALID_ACCESS_CHECK" });
       expect(f).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("a tools/call without arguments", () => {
+  it("reaches the handler, which says what is missing", async () => {
+    // No field of xident_explain_session is required by its schema, so the
+    // handler answers. Before MCP SDK 1.32.0 the SDK refused the call itself.
+    const f = vi.fn(async () => json(200, {}));
+    const { payload, isError } = await call("xident_explain_session", undefined, "sk_test_abc", f);
+    expect(isError).toBe(false);
+    expect(payload).toMatchObject({ error: true, code: "MISSING_INPUT", retryable: false });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("names the missing field of a tool that requires one", async () => {
+    const f = vi.fn(async () => json(200, {}));
+    const { payload, isError } = await call("xident_search_docs", undefined, "sk_test_abc", f);
+    expect(isError).toBe(true);
+    expect(payload["text"]).toContain("received undefined at query");
+    expect(f).not.toHaveBeenCalled();
   });
 });

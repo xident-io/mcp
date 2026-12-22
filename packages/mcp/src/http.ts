@@ -8,10 +8,10 @@ import { toolsForScopes } from "./tools.js";
 /**
  * The largest POST body this server reads. The SDK's own limit (since 1.30.1)
  * is 4 MiB, and xident_verify_face_2fa carries a base64 image: the API accepts
- * a body of 10 MiB, so a lower limit here would refuse images it takes. The
- * extra 64 KiB is for the JSON-RPC wrapper around the arguments.
+ * an image of 10,000,000 characters in a body of at most 10 MiB, so 4 MiB
+ * would refuse images it takes. The extra 64 KiB is for the JSON-RPC wrapper.
  */
-export const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024 + 64 * 1024;
+const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024 + 64 * 1024;
 
 function json(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
   const payload = JSON.stringify(body);
