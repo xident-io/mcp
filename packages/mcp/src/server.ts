@@ -7,6 +7,14 @@ export const SERVER_NAME = "xident";
 export const SERVER_VERSION = "0.1.0";
 
 /**
+ * The most array elements and object keys a tool call's arguments may hold.
+ * The SDK's fix for GHSA-46jr-4wx8-v453 (one request that uses up the memory)
+ * is off until this is set. The largest tool here has 6 fields and none takes
+ * an array or an object.
+ */
+export const MAX_TOOL_INPUT_ELEMENTS = 100;
+
+/**
  * Build a server for ONE authenticated caller.
  *
  * A server per request rather than one shared instance, because the tool list
@@ -16,7 +24,10 @@ export const SERVER_VERSION = "0.1.0";
  * agent to retry something that will never succeed.
  */
 export function createRuntimeServer(cfg: RuntimeConfig, bearerToken: string, scopes: readonly string[]): McpServer {
-  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
+  const server = new McpServer(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS },
+  );
 
   // The server forwards the caller's own bearer token. It holds no tenant
   // credential of its own, so compromising this process yields nothing that
