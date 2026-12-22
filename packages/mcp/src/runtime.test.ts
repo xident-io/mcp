@@ -1,12 +1,13 @@
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { XidentClient } from "@xident/mcp-shared";
 import { configFromEnv, DEFAULTS } from "./config.js";
 import { bearerFrom, effectiveScopes, resolveToken } from "./auth.js";
-import { handleRequest } from "./http.js";
+import { handleRequest, MAX_REQUEST_BODY_BYTES } from "./http.js";
 import { challengeHeader, protectedResourceMetadata, SUPPORTED_SCOPES } from "./prm.js";
+import { MAX_TOOL_INPUT_ELEMENTS } from "./server.js";
 import { RUNTIME_TOOLS, toolsForScopes } from "./tools.js";
 
 const cfg = configFromEnv({});
@@ -280,6 +281,95 @@ describe("a request to /mcp", () => {
     const out = await initializeAs(["2fa:verify", "verification:read"]);
     expect(out.status).toBe(200);
     expect(out.challenge).toBeNull();
+  });
+});
+
+describe("size limits of a tools/call over HTTP", () => {
+  const MiB = 1024 * 1024;
+
+  /**
+   * Call one tool as a website's secret key (sees every tool); returns what
+   * the API was sent. `declaredLength` announces a body longer than the one
+   * sent: the answer must then come from the header alone.
+   */
+  async function callTool(name: string, args: Record<string, unknown>, declaredLength?: number) {
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      sent.push(String(init?.body));
+      return new Response(JSON.stringify({ success: true, data: { challenge_id: "c-1" } }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    }));
+    const tokenInfo = vi.fn(async () => new Response(
+      JSON.stringify({ success: true, data: { scopes: [], unrestricted: true } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    const server = createServer((req, res) => {
+      handleRequest(cfg, req, res, tokenInfo as never).catch(() => res.destroy());
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const payload = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+      // node:http, because the global fetch is the stand-in for the API here.
+      const out = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const req = request({
+          host: "127.0.0.1", port: (server.address() as AddressInfo).port, path: "/mcp", method: "POST",
+          headers: {
+            Authorization: "Bearer sk_live_1",
+            "Content-Type": "application/json",
+            "Content-Length": declaredLength ?? Buffer.byteLength(payload),
+            Accept: "application/json, text/event-stream",
+          },
+        }, (res) => {
+          let body = "";
+          res.setEncoding("utf8");
+          res.on("data", (c: string) => { body += c; });
+          res.on("end", () => {
+            resolve({ status: res.statusCode ?? 0, body });
+            req.destroy();
+          });
+        });
+        req.on("error", reject);
+        if (declaredLength === undefined) req.end(payload);
+        else req.write(payload);
+      });
+      return { ...out, sent };
+    } finally {
+      vi.unstubAllGlobals();
+      server.closeAllConnections();
+      await new Promise((done) => server.close(done));
+    }
+  }
+
+  it("passes on a face image as large as the API accepts", async () => {
+    // The SDK's own limit is 4 MiB, the API's 10 MiB: with the default, an
+    // image the API would take gets 413 here.
+    const envelope = JSON.stringify({ user_id: "u-1", image: "" }).length;
+    const image = "A".repeat(10 * MiB - envelope);
+    const out = await callTool("xident_verify_face_2fa", { user_id: "u-1", image });
+    expect(out.status).toBe(200);
+    expect(out.sent).toHaveLength(1);
+    expect(out.sent[0]!.length).toBe(10 * MiB);
+  });
+
+  it("refuses a body over the limit without reading it", async () => {
+    const out = await callTool("xident_verify_face_2fa", { user_id: "u-1", image: "AAAA" }, MAX_REQUEST_BODY_BYTES + 1);
+    expect(out.status).toBe(413);
+    expect(out.sent).toHaveLength(0);
+  });
+
+  it("refuses arguments with more elements than any tool needs", async () => {
+    const extra = Array.from({ length: MAX_TOOL_INPUT_ELEMENTS }, () => 0);
+    const out = await callTool("xident_verify_face_2fa", { user_id: "u-1", image: "AAAA", extra });
+    expect(out.body).toContain('"isError":true');
+    expect(out.body).toContain(`more than the maximum of ${MAX_TOOL_INPUT_ELEMENTS} elements`);
+    expect(out.sent).toHaveLength(0);
+  });
+
+  it("leaves room for every tool's own fields", () => {
+    for (const t of RUNTIME_TOOLS) {
+      expect(Object.keys(t.inputSchema).length, t.name).toBeLessThan(MAX_TOOL_INPUT_ELEMENTS);
+    }
   });
 });
 

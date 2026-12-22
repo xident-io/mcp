@@ -5,6 +5,14 @@ import { challengeHeader, protectedResourceMetadata, SUPPORTED_SCOPES } from "./
 import { createRuntimeServer } from "./server.js";
 import { toolsForScopes } from "./tools.js";
 
+/**
+ * The largest POST body this server reads. The SDK's own limit (since 1.30.1)
+ * is 4 MiB, and xident_verify_face_2fa carries a base64 image: the API accepts
+ * a body of 10 MiB, so a lower limit here would refuse images it takes. The
+ * extra 64 KiB is for the JSON-RPC wrapper around the arguments.
+ */
+export const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024 + 64 * 1024;
+
 function json(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
@@ -88,7 +96,10 @@ export async function handleRequest(
   const { StreamableHTTPServerTransport } = await import(
     "@modelcontextprotocol/sdk/server/streamableHttp.js"
   );
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
+  });
 
   res.on("close", () => {
     void transport.close();
