@@ -33,9 +33,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@xident/mcp-shared": "workspace:*",
-    "zod": "^4.1.13"
+    "zod": "^4.6.6"
   },
   "publishConfig": {
     "access": "public"
