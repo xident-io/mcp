@@ -2335,7 +2335,7 @@
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "SECRET_KEY_REQUIRED: a public key; CALLBACK_DOMAIN_NOT_ALLOWED: a return address leads to a domain that is not on the website's Domains list; PLAN_UPGRADE_REQUIRED: the plan has no document check",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -3763,84 +3763,6 @@
         }
       }
     },
-    "/verify/v1/telemetry/capture": {
-      "post": {
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "description": "Stores gyroscope, ambient light, capture-latency and page-visibility samples collected by the verification widget during capture.",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "tags": [
-          "Verify Telemetry"
-        ],
-        "summary": "Submit capture-time telemetry batch",
-        "parameters": [
-          {
-            "description": "Telemetry payload",
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/Payload"
-            }
-          },
-          {
-            "$ref": "#/parameters/XApiVersion"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/Envelope"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/definitions/captureResponse"
-                    }
-                  }
-                }
-              ]
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
     "/verify/v1/tokens": {
       "get": {
         "security": [
@@ -4344,11 +4266,6 @@
       "description": "Reusable verification credentials for returning customers."
     },
     {
-      "name": "Verify Telemetry",
-      "x-displayName": "Telemetry",
-      "description": "Client-side diagnostics from the verification widget."
-    },
-    {
       "name": "Widget Feedback",
       "x-displayName": "Widget Feedback",
       "description": "End-user feedback submitted from the verification widget."
@@ -4425,8 +4342,7 @@
       "name": "Widget",
       "tags": [
         "Widget Feedback",
-        "Widget Review",
-        "Verify Telemetry"
+        "Widget Review"
       ]
     },
     {
@@ -4714,68 +4630,6 @@
         }
       }
     },
-    "Event": {
-      "type": "object",
-      "properties": {
-        "hidden": {
-          "description": "visibility events: whether the page was hidden",
-          "type": "boolean"
-        },
-        "hidden_ms": {
-          "description": "visibility events: how long it was hidden, in milliseconds",
-          "type": "integer"
-        },
-        "kind": {
-          "$ref": "#/definitions/EventKind"
-        },
-        "mean": {
-          "description": "light events: mean pixel brightness of the camera frame",
-          "type": "number"
-        },
-        "ms": {
-          "description": "latency events: how long it took, in milliseconds",
-          "type": "integer"
-        },
-        "reason": {
-          "description": "gyro_unavailable events: why the gyroscope could not be read",
-          "type": "string"
-        },
-        "stage": {
-          "description": "latency events: which step was timed",
-          "allOf": [
-            {
-              "$ref": "#/definitions/LatencyStage"
-            }
-          ]
-        },
-        "ts_ms": {
-          "description": "gyro, light and visibility events: milliseconds since the session started",
-          "type": "integer"
-        },
-        "x": {
-          "description": "gyro events: device acceleration along x, in g, gravity included",
-          "type": "number"
-        },
-        "y": {
-          "description": "gyro events: device acceleration along y, in g, gravity included",
-          "type": "number"
-        },
-        "z": {
-          "description": "gyro events: device acceleration along z, in g, gravity included",
-          "type": "number"
-        }
-      }
-    },
-    "EventKind": {
-      "type": "string",
-      "enum": [
-        "gyro",
-        "light",
-        "latency",
-        "visibility",
-        "gyro_unavailable"
-      ]
-    },
     "Expected": {
       "type": "object",
       "properties": {
@@ -4996,14 +4850,6 @@
         }
       }
     },
-    "LatencyStage": {
-      "type": "string",
-      "enum": [
-        "camera_ready",
-        "first_frame",
-        "capture_pressed"
-      ]
-    },
     "LightMetricsRequest": {
       "type": "object",
       "properties": {
@@ -5094,23 +4940,6 @@
         },
         "total_pages": {
           "type": "integer"
-        }
-      }
-    },
-    "Payload": {
-      "type": "object",
-      "properties": {
-        "events": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/Event"
-          }
-        },
-        "session_token": {
-          "type": "string"
-        },
-        "summary": {
-          "$ref": "#/definitions/Summary"
         }
       }
     },
@@ -5319,47 +5148,6 @@
         },
         "verified": {
           "type": "boolean"
-        }
-      }
-    },
-    "Summary": {
-      "type": "object",
-      "properties": {
-        "gyro_sample_count": {
-          "type": "integer"
-        },
-        "gyro_variance_x": {
-          "type": "number"
-        },
-        "gyro_variance_y": {
-          "type": "number"
-        },
-        "gyro_variance_z": {
-          "type": "number"
-        },
-        "hidden_total_ms": {
-          "type": "integer"
-        },
-        "light_mean": {
-          "type": "number"
-        },
-        "light_sample_count": {
-          "type": "integer"
-        },
-        "light_variance": {
-          "type": "number"
-        },
-        "ms_to_camera_ready": {
-          "type": "integer"
-        },
-        "ms_to_capture": {
-          "type": "integer"
-        },
-        "ms_to_first_frame": {
-          "type": "integer"
-        },
-        "tab_switch_count": {
-          "type": "integer"
         }
       }
     },
@@ -5879,17 +5667,6 @@
         }
       }
     },
-    "captureResponse": {
-      "type": "object",
-      "properties": {
-        "events_accepted": {
-          "type": "integer"
-        },
-        "stream_entry_id": {
-          "type": "string"
-        }
-      }
-    },
     "connectionDTO": {
       "type": "object",
       "properties": {
@@ -5929,6 +5706,7 @@
       ],
       "properties": {
         "callback_url": {
+          "description": "where Xident sends the person afterwards: HTTPS, or http on localhost; when the website allows only its own domains (a switch in the dashboard), also success_url and failed_url must be on one of them",
           "type": "string"
         },
         "expected": {
