@@ -1549,6 +1549,12 @@
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
+          },
+          "403": {
+            "description": "Forbidden",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
           }
         }
       }
@@ -1606,6 +1612,12 @@
           },
           "400": {
             "description": "Bad Request",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -2144,8 +2156,14 @@
               "$ref": "#/definitions/Envelope"
             }
           },
+          "500": {
+            "description": "a fault on our side while we checked the key or the session or task; it does not mean that one of them is wrong; try again",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
           "503": {
-            "description": "the server is at capacity; retry later",
+            "description": "the server is at capacity, event streams are not available right now, or a short fault on our side stopped the check of the key or the session or task; retry later",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
@@ -3602,6 +3620,18 @@
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
+          },
+          "500": {
+            "description": "the session or its key could not be read or stored because of a fault on our side; try again",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "the session could not be read because of a short fault on our side; try again",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
           }
         }
       }
@@ -3613,7 +3643,7 @@
             "ApiKeyAuth": []
           }
         ],
-        "description": "Starts a new attempt linked to the given session: returns a new session token in the same retake chain, and the widget restarts capture against it. Refused with 409 RETAKE_NOT_ALLOWED when the session's status is success, canceled, retaken or expired; when it is a test session; when the tenant's current plan has no document path and the session has a document step, mandatory or optional (a retake runs exactly the checks of the session it retakes, never a shorter list); or, once the age check strictness is in use, when the session has no stored age check strictness (created before that setting, or its details deleted after 90 days) and can pass without a document, through a camera age check, the optional document fallback or a wallet; every other status can be retaken. A retake keeps the age check strictness and age-model head of the session it retakes, even if the tenant changed the setting since. Refused with 409 RETAKE_LIMIT_EXCEEDED when the verification has no retry left: the website allows 1, 2 or 3 retries in one verification (max_verification_attempts), and a retry that a reviewer asked for may go above the website's number, never above 3 in all. A retake after a fault of ours in the document step, for example when the document reader was down, is free as long as nothing was decided and the visitor did not end the session first: it does not use up a retry and works with none left, until the verification has 8 sessions. The reasons for RETAKE_NOT_ALLOWED refuse it too. The body is optional. With retake_key, a random text of the caller's own, the request is safe to repeat: when the answer got lost, the same request gets the session that the first one made, not a 409. Answers 500 when the server cannot read the tenant's plan, the website's number of retries or the failed document step; the retake can be tried again.",
+        "description": "Starts a new attempt linked to the given session: returns a new session token in the same retake chain, and the widget restarts capture against it. Refused with 409 RETAKE_NOT_ALLOWED when the session's status is success, canceled, retaken or expired; when it is a test session; when the tenant's current plan has no document path and the session has a document step, mandatory or optional (a retake runs exactly the checks of the session it retakes, never a shorter list); or, once the age check strictness is in use, when the session has no stored age check strictness (created before that setting, or its details deleted after 90 days) and can pass without a document, through a camera age check, the optional document fallback or a wallet; every other status can be retaken. A retake keeps the age check strictness and age-model head of the session it retakes, even if the tenant changed the setting since. Refused with 409 RETAKE_LIMIT_EXCEEDED when the verification has no retry left: the website allows 1, 2 or 3 retries in one verification (max_verification_attempts), and a retry that a reviewer asked for may go above the website's number, never above 3 in all. A retake after a fault of ours in the document step, for example when the document reader was down, is free as long as nothing was decided and the visitor did not end the session first: it does not use up a retry and works with none left, until the verification has 8 sessions. The reasons for RETAKE_NOT_ALLOWED refuse it too. The body is optional. With retake_key, a random text of the caller's own, the request is safe to repeat: when the answer got lost, the same request gets the session that the first one made, not a 409. Answers 500 when the server cannot read the session, the tenant's plan, the website's number of retries or the failed document step, and 503 when a short fault on our side stopped it from reading the session; the retake can be tried again.",
         "consumes": [
           "application/json"
         ],
@@ -3682,7 +3712,13 @@
             }
           },
           "500": {
-            "description": "the tenant's plan, the website's number of retries or the failed document step could not be read; try again",
+            "description": "the session, the tenant's plan, the website's number of retries or the failed document step could not be read; try again",
+            "schema": {
+              "$ref": "#/definitions/Envelope"
+            }
+          },
+          "503": {
+            "description": "the session could not be read because of a short fault on our side; try again",
             "schema": {
               "$ref": "#/definitions/Envelope"
             }
