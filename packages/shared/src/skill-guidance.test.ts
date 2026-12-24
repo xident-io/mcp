@@ -68,6 +68,24 @@ const flatText = (text: string): string => text.replace(/\s+/g, " ");
 const httpRow = (prefix: string): string | undefined =>
   errors.slice(errors.indexOf("## HTTP errors")).split("\n").find((line) => line.startsWith(prefix));
 
+// A person can have two sessions, and a reviewer's yes for the older one must
+// count. The skill used to say "ignore events of older ones".
+describe("plugin skill: which session counts", () => {
+  it("webhooks.md: a yes for any session, a fail only of the newest one and after the yes", () => {
+    const text = flatText(webhooks);
+    for (const clause of [
+      "A yes for any session counts.",
+      "An expired or canceled session, or a request for new photos, never takes access away.",
+      "A fail takes access away only when it is about the newest session (`created_at`) and came after the yes (`completed_at`).",
+      "A yes is `session.success` or `review.approved`.",
+      "A fail is `session.failed`, or `review.rejected` with the status `failed`.",
+    ]) {
+      expect(text, clause).toContain(clause);
+    }
+    expect(text).not.toContain("ignore events of older ones");
+  });
+});
+
 describe("plugin skill: session-call refusals and the suspension code", () => {
   it("errors.md: the 409 MIN_AGE_REQUIRED row, clause by clause", () => {
     const row = httpRow("| 409 | `MIN_AGE_REQUIRED` | ");
