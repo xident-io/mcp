@@ -77,11 +77,33 @@ describe("plugin skill: session-call refusals and the suspension code", () => {
       " An age verification token was made without `min_age` while the website was in Auto Mode, and the website lost its content category during the token's 10 minutes but still has a manual rule.",
       " No session is created.",
       " The widget shows the code to the person and offers no retry; its \"Return to site\" button sends them to your `callback_url` with `status=canceled` and no `token`, so your backend sees that callback or nothing |",
-      "| On a callback with `status=canceled` and no `token`, create a new init token with `min_age` (12 to 25) and send the person to its `verify_url`.",
+      "| On a callback with `status=canceled`, no `token` and no `xident_review`, create a new init token with `min_age` (12 to 25) and send the person to its `verify_url`.",
       " Retrying the same token does not help while the website has no content category |",
     ]) {
       expect(row, clause).toContain(clause);
     }
+  });
+
+  // api plan "nobody goes around the reviewer": while a person decides a check,
+  // its link starts nothing new, and the page has no token to send back.
+  it("errors.md: the 409 REVIEW_PENDING row, clause by clause", () => {
+    const row = httpRow("| 409 | `REVIEW_PENDING` | ");
+    expect(row, "row missing").toBeDefined();
+    for (const clause of [
+      " from the same session call as `MIN_AGE_REQUIRED`, and from `POST /verify/v1/sessions/{token}/retake` of another try of the link.",
+      " No session is created, and the check goes on.",
+      " with `status=canceled`, `xident_review=pending` and no `token` |",
+      "| Show \"we are checking your document\" and wait for `review.approved` or `review.rejected`.",
+      " After a request for new photos the link works again |",
+    ]) {
+      expect(row, clause).toContain(clause);
+    }
+  });
+
+  it("integration.md: a missing token is no cancel while a review is open", () => {
+    expect(flatText(integration)).toContain(
+      "The `token` can be missing then, so look at `xident_review` before you treat a missing `token` as canceled.",
+    );
   });
 
   it("errors.md: the 400 NO_RULE row, clause by clause", () => {
