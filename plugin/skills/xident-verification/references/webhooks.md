@@ -126,9 +126,16 @@ backoff, so handlers must be idempotent — key on the event `id` (also in the
 the later `review.approved` carry the same token, and you would skip the
 decision as a repeat.
 
-A person can have more than one session. Keep the token of the newest one you
-started and ignore events of older ones, so that a late `session.expired` does
-not take away access that a newer session gave.
+A person can have more than one session, for example after opening the same link
+in two tabs. A yes for any session counts. An expired or canceled session, or a
+request for new photos, never takes access away. A fail takes access away only
+when it is about the newest session (`created_at`) and came after the yes
+(`completed_at`).
+
+A yes is `session.success` or `review.approved`. A fail is `session.failed`, or
+`review.rejected` with the status `failed`. Events can arrive in another order,
+because a failed delivery is sent again for about a day. So keep both times of
+each session and compare them, not the order in which the events arrive.
 
 ## Replay protection
 
