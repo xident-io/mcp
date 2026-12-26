@@ -111,16 +111,19 @@ describe("plugin skill: session-call refusals and the suspension code", () => {
       " from the same session call as `MIN_AGE_REQUIRED`, and from `POST /verify/v1/sessions/{token}/retake` of another try of the link.",
       " No session is created, and the check goes on.",
       " with `status=canceled`, `xident_review=pending` and no `token` |",
-      "| Show \"we are checking your document\" and wait for `review.approved` or `review.rejected`.",
+      "| When your own records say that this person started a check, show \"we are checking your document\" and wait for `review.approved`, `review.rejected` or `session.expired`.",
       " After a request for new photos the link works again |",
     ]) {
       expect(row, clause).toContain(clause);
     }
   });
 
-  it("integration.md: a missing token is no cancel while a review is open", () => {
+  // Anyone can write the hint into an address, so it does not count alone.
+  it("integration.md: a missing token is no cancel while a review is open, when the site's own records agree", () => {
     expect(flatText(integration)).toContain(
-      "The `token` can be missing then, so look at `xident_review` before you treat a missing `token` as canceled.",
+      "The `token` can be missing then, so look at `xident_review` before you treat a missing `token` as canceled. " +
+        "Go by it only when your own records say that this person started a check: anyone can write it into an address. " +
+        "With a token, read `/result/{token}` on every callback value.",
     );
   });
 
