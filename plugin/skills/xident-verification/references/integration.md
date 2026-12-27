@@ -79,8 +79,11 @@ Poll `/result/{token}` with backoff. Terminal statuses: `success`, `failed`,
 ## The callback while a review is open
 
 A person who goes back to the site while staff check the document comes with
-`status=canceled` and `xident_review=pending`. Read `/result/{token}` on every
-callback value. On `pending_tenant_review`: show "under review", start no new
+`status=canceled` and `xident_review=pending`. The `token` can be missing then,
+so look at `xident_review` before you treat a missing `token` as canceled. Go by
+it only when your own records say that this person started a check: anyone can
+write it into an address. With a token, read `/result/{token}` on every callback
+value. On `pending_tenant_review`: show "under review", start no new
 verification for that user (it is billed again), do not delete the session's
 files, and wait for `review.approved`, `review.rejected` or `session.expired`.
 Ignore callback parameters you do not know.
