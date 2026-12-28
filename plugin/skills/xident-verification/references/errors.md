@@ -7,7 +7,7 @@ with the status named there.
 
 | Reason | Meaning | Who acts | Retry? |
 |---|---|---|---|
-| `age_below_threshold` | Verified age is under the configured gate | nobody | **No** — a correct refusal |
+| `age_below_threshold` | Verified age is under the configured gate, or a law refuses the person because of the date of birth: tobacco in the UK, for everybody born on or after 1 January 2009. That person can be 18 or older, so do not write "you are under 18" | nobody | **No** — a correct refusal |
 | `blacklist_match` | Face matched your website's fraud blacklist | nobody | **No** — a deliberate refusal |
 | `liveness_failed` | Liveness challenge not passed | end user | Yes — retry in even lighting, follow the arrows |
 | `face_mismatch` | Selfie did not match the document | end user | Yes — retake both; persistent failure warrants manual review |

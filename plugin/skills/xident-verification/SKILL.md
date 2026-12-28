@@ -75,7 +75,7 @@ Optional fields: `purpose` (`age_verification` default, or `id_verification`,
 which always needs a document and a face match and takes no `min_age`),
 `verification_mode` (`auto` default, `document`, `facial`; `facial` cannot be
 combined with `id_verification`), `success_url`, `failed_url`, `locale`,
-`theme`, `metadata`.
+`theme`, `orientation`, `metadata`.
 
 These settings are fixed when the session is created. Nothing the browser sends
 later can change them, so a person cannot lower the age or skip the document.

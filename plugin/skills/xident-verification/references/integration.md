@@ -24,15 +24,18 @@ Creates a verification session.
 | `purpose` | string | `age_verification` (default) or `id_verification` (a document and a face match, no age threshold) |
 | `verification_mode` | string | `auto` (default), `document` (forces ID + face match), `facial` (on-device only, never a document). `facial` cannot be combined with `id_verification` |
 | `success_url` / `failed_url` | string | Outcome-specific returns |
-| `locale` | string | BCP-47, e.g. `de-DE` |
-| `theme` | string | Widget theme |
+| `locale` | string | Language of the verification page: `en`, `es`, `fr`, `de`, `pt`, `pt-BR` or `ar`. Leave it out, or send `auto`, and the visitor's browser decides; an unsupported code does the same. Do not send one fixed language for everybody unless your site has only that one |
+| `theme` | string | `light`, `dark` or `system` (default: the page follows the visitor's device) |
+| `orientation` | string | `auto` (default), `portrait` or `landscape`. A phone that is held the other way shows one line that asks to turn it; it never blocks the check |
 | `metadata` | string | Opaque string echoed back |
 | `liveness_difficulty` | string | `easy` (default), `medium` or `hard` |
 
 `verification_mode` composes with `min_age` rather than replacing it.
 
 Every setting of the session comes from this call. The widget cannot change
-them, so they must be decided on your server.
+them, so they must be decided on your server. `locale`, `theme` and
+`orientation` are the exception: they change only how the page looks, and the
+visitor can pick another language there.
 
 **Refusals:** 400 `MISSING_USER_ID`, 400 `INVALID_MIN_AGE`, 400
 `INVALID_VERIFICATION_MODE`, 400 `INVALID_LIVENESS_DIFFICULTY`, 403

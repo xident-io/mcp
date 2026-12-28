@@ -16,9 +16,9 @@ export interface ReasonExplanation {
 
 const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
   age_below_threshold: {
-    meaning: "The subject's verified age is below the gate configured for this API key.",
+    meaning: "The subject's verified age is below the gate configured for this API key, or a law refuses the subject because of the date of birth: tobacco in the UK, for everybody born on or after 1 January 2009. That person can be 18 or older.",
     actor: "nobody",
-    fix: "This is a correct refusal, not an error. Do not retry and do not attempt to override it.",
+    fix: 'This is a correct refusal, not an error. Do not retry and do not attempt to override it. Do not write "you are under 18": the person can be an adult.',
     retryable: false,
   },
   liveness_failed: {
