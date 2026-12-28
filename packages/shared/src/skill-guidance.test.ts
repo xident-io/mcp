@@ -194,3 +194,27 @@ describe("plugin skill on a refused return address", () => {
     );
   });
 });
+
+/**
+ * The look of the verification page (docs.xident.io/integration/#page-look).
+ * A guide that names no values makes an agent guess them, and a language sent
+ * for everybody shows that language to everybody.
+ */
+describe("plugin skill on the look of the verification page", () => {
+  const row = (field: string) => integration.split("\n").find((line) => line.startsWith(`| \`${field}\` | `));
+
+  it.each([
+    ["locale", "| `locale` | string | Language of the verification page: `en`, `es`, `fr`, `de`, `pt`, `pt-BR` or `ar`. Leave it out, or send `auto`, and the visitor's browser decides; an unsupported code does the same. Do not send one fixed language for everybody unless your site has only that one |"],
+    ["theme", "| `theme` | string | `light`, `dark` or `system` (default: the page follows the visitor's device) |"],
+    ["orientation", "| `orientation` | string | `auto` (default), `portrait` or `landscape`. A phone that is held the other way shows one line that asks to turn it; it never blocks the check |"],
+  ])("integration.md gives the whole row of %s", (field, whole) => {
+    expect(row(field)).toBe(whole);
+  });
+
+  it("says that these three are the exception to the settings that nothing can change", () => {
+    expect(integration.replace(/\s+/g, " ")).toContain(
+      "`locale`, `theme` and `orientation` are the exception: they change only how the page looks, and the visitor can pick another language there.",
+    );
+    expect(skill.replace(/\s+/g, " ")).toContain("`failed_url`, `locale`, `theme`, `orientation`, `metadata`.");
+  });
+});
