@@ -86,6 +86,17 @@ describe("plugin skill: which session counts", () => {
   });
 });
 
+// For tobacco in the UK the API refuses by a fixed date of birth, with the reason
+// that meant "too young" before. A site that reads only the old meaning tells a
+// customer of 18 that they are a minor. The docs copy this file, so the row is whole.
+describe("plugin skill: a refusal because of the date of birth", () => {
+  it("errors.md: the age_below_threshold row says that the person can be an adult", () => {
+    expect(errors.split("\n").find((line) => line.startsWith("| `age_below_threshold` | "))).toBe(
+      "| `age_below_threshold` | Verified age is under the configured gate, or a law refuses the person because of the date of birth: tobacco in the UK, for everybody born on or after 1 January 2009. That person can be 18 or older, so do not write \"you are under 18\" | nobody | **No** — a correct refusal |",
+    );
+  });
+});
+
 describe("plugin skill: session-call refusals and the suspension code", () => {
   it("errors.md: the 409 MIN_AGE_REQUIRED row, clause by clause", () => {
     const row = httpRow("| 409 | `MIN_AGE_REQUIRED` | ");
