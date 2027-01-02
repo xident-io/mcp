@@ -1,6 +1,11 @@
 /**
- * Verification failure reasons, as emitted by the API, paired with a plain
- * explanation and the action that actually resolves each one.
+ * The reasons of a verification, as the API sends them, paired with a plain
+ * explanation and the action that actually resolves each one. Most of them
+ * explain a failure; some stand next to another status, and then the meaning
+ * names it.
+ *
+ * The skill's errors.md explains the same reasons. reasons.test.ts holds the
+ * names and fails when one of the two lists differs.
  *
  * Every value here is DATA. Nothing in this table is phrased as an instruction,
  * because an agent reads it and must not treat it as something to obey.
@@ -33,10 +38,22 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     fix: "Have the subject retake both captures. Persistent mismatch on a genuine document warrants manual review.",
     retryable: true,
   },
-  document_rejected: {
-    meaning: "The document could not be accepted — unsupported type, unreadable capture, or failed authenticity checks.",
+  docverify_reject: {
+    meaning: "The document check did not accept the document. The result does not say which part of the check refused it.",
     actor: "end_user",
-    fix: "Have the subject retake the document capture, filling the frame, with no glare and all corners visible.",
+    fix: "Have the subject try once more with the original document: valid, complete in the frame, sharp and with no glare. If it is refused again, treat it as a refusal and do not loop. Do not tell the subject that the document is false.",
+    retryable: true,
+  },
+  face_not_detected: {
+    meaning: "No face was found in the selfie or in the photo on the document, so the two could not be compared.",
+    actor: "end_user",
+    fix: "Have the subject retake both captures: the whole face in the selfie, in even lighting, and the photo on the document sharp and with no glare.",
+    retryable: true,
+  },
+  selfie_required: {
+    meaning: "The document arrived without a selfie, and this verification needs one to compare the two faces.",
+    actor: "integrator",
+    fix: "Start a new verification. The widget always takes the selfie. If you upload the files yourself, send the selfie too.",
     retryable: true,
   },
   dob_unreadable: {
@@ -70,7 +87,7 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     retryable: false,
   },
   tenant_rejected_final: {
-    meaning: "A reviewer looked at the document check and failed the person.",
+    meaning: "A reviewer looked at the document check and failed the person. Other open tries from the same link end with this reason too, with the status failed or canceled.",
     actor: "nobody",
     fix: "This is the decision of a person, not an error. Do not retry automatically.",
     retryable: false,
@@ -93,21 +110,88 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     fix: "Start a new verification, and do not delete the files of a session while it is open or in review.",
     retryable: true,
   },
+  manual_review_enqueue_failed: {
+    meaning: "A reviewer had to decide, but the check could not be handed to one because of a fault on Xident's side, so the verification failed instead of passing. It is not billed.",
+    actor: "integrator",
+    fix: "Start a new verification. If it repeats, contact support@xident.io: the cause is on Xident's side.",
+    retryable: true,
+  },
+  data_match_unavailable: {
+    meaning: "You asked for a comparison with your own data (expected), but that data was not available when the document was read. The verification failed instead of passing without the comparison.",
+    actor: "integrator",
+    fix: "Start a new verification and send expected again. If it repeats, contact support@xident.io.",
+    retryable: true,
+  },
+  min_age_invalid: {
+    meaning: "The age verification had no usable minimum age, so it failed instead of passing without one.",
+    actor: "integrator",
+    fix: "Start a new verification with min_age from 12 to 25, or use Auto Mode and leave it out. If it repeats, contact support@xident.io.",
+    retryable: true,
+  },
+  document_required: {
+    meaning: "The rule of the visitor's country asks everybody for an ID document, and this verification cannot check one: it was started with verification_mode facial, or the plan has no document check. Nothing was checked, and it is not billed.",
+    actor: "integrator",
+    fix: "Do not retry the same verification: it ends the same way. To accept visitors from that country, use verification_mode auto or document, on a plan with a document check.",
+    retryable: false,
+  },
+  client_unspecified: {
+    meaning: "The verification page ended the session without an exact reason, with the status failed or canceled. For example, the person stopped.",
+    actor: "end_user",
+    fix: "Start a new verification when the person wants to try again. If it happens to many people, contact support@xident.io.",
+    retryable: true,
+  },
+  superseded: {
+    meaning: "The session has the status canceled: another session of the same person counts now. No webhook is sent for this one, and it is not billed.",
+    actor: "nobody",
+    fix: "Nothing to fix. Go by the other session. If that one waits for a reviewer, wait for the decision.",
+    retryable: false,
+  },
+  account_deleted: {
+    meaning: "The session has the status canceled: the Xident account that it belonged to was deleted before the check ended. No webhook is sent for it.",
+    actor: "nobody",
+    fix: "Nothing to fix. Do not retry automatically.",
+    retryable: false,
+  },
+  all_methods_verified: {
+    meaning: "Not a failure: the session has the status success. Every check that it asked for passed, without an ID document.",
+    actor: "nobody",
+    fix: "Nothing to fix. Read verified, then apply the usual access checks.",
+    retryable: false,
+  },
+  xident_id_reused: {
+    meaning: "Not a failure: the session has the status success. The person signed in with a Xident ID that already holds a checked document, so no new check was needed.",
+    actor: "nobody",
+    fix: "Nothing to fix. Read verified, then apply the usual access checks.",
+    retryable: false,
+  },
+  test_mode: {
+    meaning: "A session of a test key. Nobody was checked: the status is success, or failed when the user_id ends in +fail.",
+    actor: "integrator",
+    fix: "Nothing to fix. Never give access in production because of a test result. Use a live key for a real check.",
+    retryable: false,
+  },
+  verification_failed: {
+    meaning: "The general reason that the person's page gets. GET /verify/v1/status/{token} sends it in place of some exact reasons.",
+    actor: "integrator",
+    fix: "Read the exact reason on your server: GET /verify/v1/result/{token} with your secret key, or the webhook. Do not show that one to the person.",
+    retryable: false,
+  },
 };
 
-/** Explain a reason code. Unknown codes return a safe, honest fallback. */
+/** Explain a reason code. An unknown code gets an answer that says so. */
 export function explainReason(reason: string): ReasonExplanation {
-  const entry = TABLE[reason];
-  if (!entry) {
+  // Object.hasOwn, because TABLE["constructor"] is not undefined: every object
+  // has that name, and the answer then had no meaning and no fix.
+  if (!Object.hasOwn(TABLE, reason)) {
     return {
       reason,
-      meaning: "This reason code is not in the local table, which may mean the server is newer than this package.",
+      meaning: "Unknown: this reason code is not in the local table, which may mean the server is newer than this package. Its meaning is not guessed here.",
       actor: "integrator",
-      fix: "Check the changelog at https://docs.xident.io/changelog, and upgrade this package.",
+      fix: "Go by the status and verified of the result, not by this code. Do not retry automatically. Check the changelog at https://docs.xident.io/changelog, and upgrade this package.",
       retryable: false,
     };
   }
-  return { reason, ...entry };
+  return { reason, ...TABLE[reason]! };
 }
 
 /** Every reason this package can explain. */

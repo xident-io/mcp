@@ -2,8 +2,10 @@
 
 ## Verification reasons
 
-Present as `reason` when `status` is `failed`, and for the review rows below also
-with the status named there.
+Present as `reason` in the result and in the webhook. The `status` is `failed`,
+or `retaken` when a new try replaced the failed one, unless the row names another
+status: some reasons explain a success. A session can also have no reason, for
+example a `success`.
 
 | Reason | Meaning | Who acts | Retry? |
 |---|---|---|---|
@@ -11,22 +13,36 @@ with the status named there.
 | `blacklist_match` | Face matched your website's fraud blacklist | nobody | **No** — a deliberate refusal |
 | `liveness_failed` | Liveness challenge not passed | end user | Yes — retry in even lighting, follow the arrows |
 | `face_mismatch` | Selfie did not match the document | end user | Yes — retake both; persistent failure warrants manual review |
-| `document_rejected` | Document unsupported, unreadable, or failed authenticity | end user | Yes — retake, fill the frame, no glare |
+| `docverify_reject` | The document check did not accept the document. The result does not say which part of the check refused it | end user | Yes, once: with the original document, valid, complete in the frame, sharp and with no glare. Refused again is a refusal. Do not tell the person that the document is false |
+| `face_not_detected` | No face was found in the selfie or in the photo on the document, so the two could not be compared | end user | Yes: retake both, with the whole face in the selfie, in even lighting, and the document photo sharp |
+| `selfie_required` | The document arrived without a selfie, and this verification needs one to compare the two faces | integrator | Yes: start a new verification. The widget always takes the selfie. If you upload the files yourself, send the selfie too |
 | `dob_unreadable` | Document read, date of birth not extractable | end user | Yes — retake at higher resolution, data page flat |
 | `blacklist_scope_error` | A check on Xident's side could not run safely, so the verification was stopped | Xident | Yes — start a new verification; contact support@xident.io if it repeats |
 | `processing_failed` | The document check ended without a decision, so the session failed. Nothing is billed. The cause is either an error or a crash on Xident's side, or an uploaded photo the check could not use (not a decodable JPEG or PNG, a broken file, or one the document reader refused) or could no longer find in storage | integrator | Yes: start a retake with a fresh capture through the widget, or a new verification. If you upload the files yourself, send a real JPEG or PNG. Contact support@xident.io if it repeats with good images |
 | `tenant_approved_review` | Status `success`: a reviewer passed the person. Not a failure | nobody | **No** — nothing to retry |
-| `tenant_rejected_final` | A reviewer failed the person | nobody | **No** — a person decided |
+| `tenant_rejected_final` | A reviewer failed the person. Other open tries from the same link end with this reason too, as `failed` or `canceled` | nobody | **No** — a person decided |
 | `review_not_decided` | Status `expired`: nobody decided the review before the photos were deleted | integrator | Yes — start a new verification |
 | `retake_not_started` | Status `expired`: a reviewer asked for new photos and nobody took them in time | end user | Yes — start a new verification |
 | `files_erased` | The photos of the session were deleted on your request before it was decided | integrator | Yes — start a new verification, and do not delete files while a review is open |
+| `manual_review_enqueue_failed` | A reviewer had to decide, but the check could not be handed to one because of a fault on Xident's side. Nothing is billed | integrator | Yes: start a new verification. Contact support@xident.io if it repeats |
+| `data_match_unavailable` | You asked for a comparison with your own data (`expected`), but that data was not available when the document was read | integrator | Yes: start a new verification and send `expected` again. Contact support@xident.io if it repeats |
+| `min_age_invalid` | The age verification had no usable minimum age, so it failed instead of passing without one | integrator | Yes: start a new verification with `min_age` from 12 to 25, or use Auto Mode and leave it out |
+| `document_required` | The rule of the visitor's country asks everybody for an ID document, and this verification cannot check one: it was started with `verification_mode: facial`, or the plan has no document check. Nothing was checked, and nothing is billed | integrator | **No**: it ends the same way. To accept visitors from that country, use `verification_mode` `auto` or `document`, on a plan with a document check |
+| `client_unspecified` | Status `failed` or `canceled`: the verification page ended the session without an exact reason. For example, the person stopped | end user | Yes: start a new verification when the person wants to try again |
+| `superseded` | Status `canceled`: another session of the same person counts now. No webhook is sent for this one, and nothing is billed | nobody | **No**: go by the other session. If that one waits for a reviewer, wait for the decision |
+| `account_deleted` | Status `canceled`: the Xident account that the session belonged to was deleted before the check ended. No webhook is sent for it | nobody | **No** |
+| `all_methods_verified` | Status `success`: every check that the session asked for passed, without an ID document. Not a failure | nobody | **No**: nothing to retry |
+| `xident_id_reused` | Status `success`: the person signed in with a Xident ID that already holds a checked document. Not a failure | nobody | **No**: nothing to retry |
+| `test_mode` | A session of a test key, so nobody was checked. Status `success`, or `failed` when the `user_id` ends in `+fail` | integrator | **No**: nothing to retry. Never give access in production because of a test result |
+| `verification_failed` | The general reason that the person's page gets. `GET /verify/v1/status/{token}` sends it in place of some exact reasons | integrator | **No**: first read the exact reason on your server, with `GET /verify/v1/result/{token}` and your secret key, or from the webhook. Do not show that one to the person |
 
 **Never loop on `age_below_threshold` or `blacklist_match`.** They are the
 product working. Retrying wastes money and, on the blacklist path, looks like an
 attempt to evade a fraud control.
 
-Unrecognised reason code? The server is newer than your integration. Treat it as
-a non-retryable failure and check the changelog.
+Is the reason not in this table? Then its meaning is not known here, so do not
+guess it. Go by `status` and `verified`, do not retry automatically, and check the
+changelog.
 
 ## HTTP errors
 
