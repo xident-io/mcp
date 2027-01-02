@@ -27,15 +27,15 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     retryable: false,
   },
   liveness_failed: {
-    meaning: "The liveness challenge did not pass — the capture may have been a photo, a screen, or an incomplete set of movements.",
+    meaning: "The liveness challenge did not pass — the capture may have been a photo, a screen, or an incomplete set of movements. It is billed, and another try can be billed too.",
     actor: "end_user",
-    fix: "Have the subject retry in even lighting, following the on-screen arrows to completion.",
+    fix: "Another try can help, only when the person asks: in even lighting, following the on-screen arrows to completion.",
     retryable: true,
   },
   face_mismatch: {
-    meaning: "The selfie did not match the face on the submitted document.",
+    meaning: "The selfie did not match the face on the submitted document. It is billed, and another try can be billed too.",
     actor: "end_user",
-    fix: "Have the subject retake both captures. Persistent mismatch on a genuine document warrants manual review.",
+    fix: "Another try can help, only when the person asks: retake both captures. Persistent mismatch on a genuine document warrants manual review.",
     retryable: true,
   },
   docverify_reject: {

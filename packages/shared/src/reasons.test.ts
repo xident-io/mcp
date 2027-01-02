@@ -76,7 +76,7 @@ const API_REASONS: Record<string, Expected> = {
       "Refused again is a refusal",
     ],
   },
-  face_mismatch: { status: failed, actor: "end_user", retryable: true, says: ["did not match"] },
+  face_mismatch: { status: failed, actor: "end_user", retryable: true, says: ["did not match", "It is billed, and another try can be billed too.", "only when the person asks"] },
   face_not_detected: {
     status: failed, actor: "end_user", retryable: true,
     says: ["No face was found in the selfie or in the photo on the document"],
@@ -87,7 +87,7 @@ const API_REASONS: Record<string, Expected> = {
   },
   liveness_failed: {
     status: failed, actor: "end_user", retryable: true,
-    says: ["The liveness challenge did not pass"],
+    says: ["It is billed, and another try can be billed too.", "only when the person asks", "The liveness challenge did not pass"],
   },
   manual_review_enqueue_failed: {
     status: failed, actor: "integrator", retryable: true,
@@ -189,7 +189,7 @@ describe("the reasons that the API sends", () => {
       // A statement about money, a webhook or a check, which no clause holds,
       // could be turned into its opposite and every test would stay green.
       const held = (want.says ?? []).join(" ").toLowerCase();
-      for (const word of ["billed", "webhook is", "passed", "checked"]) {
+      for (const word of ["billed", "free", "webhook is", "passed", "checked", "only when the person asks"]) {
         expect(held.split(word).length, `"${word}" in: ${text}`).toBe(text.split(word).length);
       }
     }

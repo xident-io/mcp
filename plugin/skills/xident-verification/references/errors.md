@@ -11,8 +11,8 @@ example a `success`.
 |---|---|---|---|
 | `age_below_threshold` | Verified age is under the configured gate, or a law refuses the person because of the date of birth: tobacco in the UK, for everybody born on or after 1 January 2009. That person can be 18 or older, so do not write "you are under 18" | nobody | **No** — a correct refusal |
 | `blacklist_match` | Face matched your website's fraud blacklist | nobody | **No** — a deliberate refusal |
-| `liveness_failed` | The liveness challenge did not pass | end user | Yes — retry in even lighting, follow the arrows |
-| `face_mismatch` | Selfie did not match the document | end user | Yes — retake both; persistent failure warrants manual review |
+| `liveness_failed` | The liveness challenge did not pass. It is billed, and another try can be billed too. | end user | Yes: only when the person asks, in even lighting, following the arrows |
+| `face_mismatch` | Selfie did not match the document. It is billed, and another try can be billed too. | end user | Yes: only when the person asks, retake both; persistent failure warrants manual review |
 | `docverify_reject` | The document check did not accept the document. The result does not say which part of the check refused it. It is billed, and another try can be billed too. | end user | Yes: once, and only when the person asks, with the original document, valid, complete in the frame, sharp and with no glare. Refused again is a refusal. Do not tell the person that the document is false |
 | `face_not_detected` | No face was found in the selfie or in the photo on the document, so the two could not be compared | end user | Yes: retake both, with the whole face in the selfie, in even lighting, and the document photo sharp |
 | `selfie_required` | The document arrived without a selfie, and this verification needs one to compare the two faces | integrator | Yes: start a new verification. The widget always takes the selfie. If you upload the files yourself, send the selfie too |
