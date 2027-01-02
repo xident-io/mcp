@@ -23,12 +23,15 @@ import { explainReason, knownReasons, type ReasonExplanation } from "./reasons.j
  * Xident's own portal get it).
  *
  * status: what the session can have with this reason.
- * says: words that both lists must hold, in this form. Every statement about
- * money, a webhook or a check that passed belongs here (a test below asks for it).
+ * says: words that both lists must hold, in this form. A fact that could be
+ * turned into its opposite belongs here. Only for statements about money, a
+ * webhook or a check that passed does a test below ask for it.
  */
 type Expected = Pick<ReasonExplanation, "actor" | "retryable"> & { status: string[]; says?: string[] };
 
 const failed = ["failed"];
+/** What every reason of a passed person says. */
+const success = ["Not a failure", "Read verified, then apply the usual access checks"];
 const API_REASONS: Record<string, Expected> = {
   age_below_threshold: {
     status: failed, actor: "nobody", retryable: false,
@@ -36,7 +39,7 @@ const API_REASONS: Record<string, Expected> = {
   },
   all_methods_verified: {
     status: ["success"], actor: "nobody", retryable: false,
-    says: ["asked for passed, without an ID document"],
+    says: ["asked for passed, without an ID document", ...success],
   },
   blacklist_match: {
     status: failed, actor: "nobody", retryable: false,
@@ -54,36 +57,42 @@ const API_REASONS: Record<string, Expected> = {
     says: [
       "ended without an exact reason",
       "With the status failed it can be a camera check that did not pass, the age check or the head turn. The result does not say so.",
-      "Treat failed as a refusal and start no new verification by yourself",
+      "With the status canceled, the page or your server ended it before a decision",
+      "Treat failed as a refusal and start no new verification by yourself: only the person can ask for one",
       "Do not write that the person is too young",
     ],
   },
   data_match_unavailable: {
     status: failed, actor: "integrator", retryable: true,
-    says: ["that data was not available when the document was read"],
+    says: ["that data was not available when the document was read", "Start a new verification and send expected again"],
   },
   dob_unreadable: { status: failed, actor: "end_user", retryable: true },
   document_required: {
     status: failed, actor: "integrator", retryable: false,
-    says: ["asks everybody for an ID document", "Nothing was checked, and it is not billed.", "it ends the same way"],
+    says: [
+      "asks everybody for an ID document, and this verification cannot check one: it was started with verification_mode facial, or the plan has no document check. Nothing was checked, and it is not billed.",
+      "Do not retry the same verification: it ends the same way. To accept visitors from that country, use verification_mode auto or document, on a plan with a document check",
+    ],
   },
   docverify_reject: {
     status: failed, actor: "end_user", retryable: true,
     says: [
-      "did not accept the document",
-      "It is billed, and another try can be billed too.",
-      "once, and only when the person asks",
-      "Refused again is a refusal",
+      "did not accept the document. The result does not say which part of the check refused it. It is billed, and another try can be billed too.",
+      "once, and only when the person asks, with the original document",
+      "Refused again is a refusal. Do not tell the person that the document is false",
     ],
   },
-  face_mismatch: { status: failed, actor: "end_user", retryable: true, says: ["did not match", "It is billed, and another try can be billed too.", "only when the person asks"] },
+  face_mismatch: {
+    status: failed, actor: "end_user", retryable: true,
+    says: ["did not match", "It is billed, and another try can be billed too.", "only when the person asks", "warrants manual review"],
+  },
   face_not_detected: {
     status: failed, actor: "end_user", retryable: true,
-    says: ["No face was found in the selfie or in the photo on the document"],
+    says: ["No face was found in the selfie or in the photo on the document, so the two could not be compared"],
   },
   files_erased: {
     status: failed, actor: "integrator", retryable: true,
-    says: ["photos of the session were deleted"],
+    says: ["photos of the session were deleted by a call of your own server before the document check was decided"],
   },
   liveness_failed: {
     status: failed, actor: "end_user", retryable: true,
@@ -91,15 +100,18 @@ const API_REASONS: Record<string, Expected> = {
   },
   manual_review_enqueue_failed: {
     status: failed, actor: "integrator", retryable: true,
-    says: ["A reviewer had to decide, but the check could not be handed to one", "It is not billed."],
+    says: ["A reviewer had to decide, but the check could not be handed to one because of a fault on Xident's side", "It is not billed."],
   },
   min_age_invalid: {
     status: failed, actor: "integrator", retryable: true,
-    says: ["had no usable minimum age, so it failed instead of passing"],
+    says: ["had no usable minimum age, so it failed instead of passing", "Start a new verification with min_age from 12 to 25, or use Auto Mode and leave it out"],
   },
   processing_failed: {
     status: failed, actor: "integrator", retryable: true,
-    says: ["ended without a decision, so the session failed. It is not billed."],
+    says: [
+      "ended without a decision, so the session failed. It is not billed.",
+      "either an error or a crash on Xident's side, or an uploaded photo the check could not use",
+    ],
   },
   retake_not_started: {
     status: ["expired"], actor: "end_user", retryable: true,
@@ -111,34 +123,46 @@ const API_REASONS: Record<string, Expected> = {
   },
   selfie_required: {
     status: failed, actor: "integrator", retryable: true,
-    says: ["arrived without a selfie"],
+    says: [
+      "arrived without a selfie, and this verification needs one",
+      "Start a new verification. The widget always takes the selfie. If you upload the files yourself, send the selfie too",
+    ],
   },
   superseded: {
     status: ["canceled"], actor: "nobody", retryable: false,
-    says: ["another session of the same person counts now. No webhook is sent for this one, and it is not billed."],
+    says: [
+      "another session of the same person counts now. No webhook is sent for this one, and it is not billed.",
+      "Go by the other session. If that one waits for a reviewer, wait for the decision",
+    ],
   },
   tenant_approved_review: {
     status: ["success"], actor: "nobody", retryable: false,
-    says: ["a reviewer passed the person"],
+    says: ["a reviewer passed the person", ...success],
   },
   tenant_rejected_final: {
     status: ["failed", "canceled"], actor: "nobody", retryable: false,
-    says: ["failed the person. Other open tries from the same link end with this reason too"],
+    says: [
+      "failed the person. Other open tries from the same link end with this reason too",
+      "This is the decision of a person, not an error. Do not retry automatically",
+    ],
   },
   test_mode: {
     status: ["success", "failed"], actor: "integrator", retryable: false,
     says: [
       "Nobody was checked: the status is success, or failed when the user_id ends in +fail.",
-      "Never give access in production because of a test result",
+      "Never give access in production because of a test result. Use a live key for a real check",
     ],
   },
   verification_failed: {
     status: failed, actor: "integrator", retryable: false,
-    says: ["sends it in place of some exact reasons", "Do not show that one to the person"],
+    says: [
+      "GET /verify/v1/status/{token} sends it in place of some exact reasons",
+      "Read the exact reason on your server: GET /verify/v1/result/{token} with your secret key, or the webhook. Do not show that one to the person",
+    ],
   },
   xident_id_reused: {
     status: ["success"], actor: "nobody", retryable: false,
-    says: ["signed in with a Xident ID that already holds a checked document"],
+    says: ["signed in with a Xident ID that already holds a checked document", ...success],
   },
 };
 const names = Object.keys(API_REASONS).sort();
@@ -161,10 +185,16 @@ const texts = (reason: string): string[] => {
   return [`${meaning} ${fix}`, row(reason).slice(1).join(" ")].map((text) => text.replaceAll("`", "").toLowerCase());
 };
 
-/** The skill says "Xident" where the package says: start again, then write to support. */
+/** The skill says "Xident" in one row, where the package says: start again, then write to support. */
 const ACTORS: Record<string, string> = {
   "end user": "end_user", integrator: "integrator", nobody: "nobody", Xident: "integrator",
 };
+
+/** Every status that GET /verify/v1/result/{token} can give. */
+const STATUSES = [
+  "pending", "in_progress", "success", "failed", "canceled", "expired",
+  "pending_tenant_review", "awaiting_retake", "retaken",
+];
 
 describe("the reasons that the API sends", () => {
   it("reasons.ts explains exactly these", () => {
@@ -180,6 +210,7 @@ describe("the reasons that the API sends", () => {
     expect(explainReason(reason)).toMatchObject({ reason, actor: want.actor, retryable: want.retryable });
     const [, , actor, retry] = row(reason);
     expect(ACTORS[actor!]).toBe(want.actor);
+    expect(actor === "Xident").toBe(reason === "blacklist_scope_error");
     expect(retry).toMatch(want.retryable ? /^Yes\b/ : /^\*\*No\*\*/);
   });
 
@@ -189,7 +220,7 @@ describe("the reasons that the API sends", () => {
       // A statement about money, a webhook or a check, which no clause holds,
       // could be turned into its opposite and every test would stay green.
       const held = (want.says ?? []).join(" ").toLowerCase();
-      for (const word of ["billed", "free", "webhook is", "passed", "checked", "only when the person asks"]) {
+      for (const word of ["billed", "free", "pay", "charge", "cost", "webhook is", "passed", "checked", "only when the person asks"]) {
         expect(held.split(word).length, `"${word}" in: ${text}`).toBe(text.split(word).length);
       }
     }
@@ -197,24 +228,30 @@ describe("the reasons that the API sends", () => {
 
   it("errors.md: a yes is a new try of the person, never a loop", () => {
     expect(section.replace(/\s+/g, " ")).toContain(
-      "**Yes means that another try of the person can help.** It is never a reason to start new verifications by yourself, one after the other.",
+      "**Yes means that another try of the person can help.** It is never a reason to start new verifications by yourself, one after the other. " +
+        "**Never loop on `age_below_threshold` or `blacklist_match`.**",
     );
   });
 
   // A reader takes a reason for a failure. Where the status is another one,
-  // the text must say it, or an agent refuses a person who passed.
-  it.each(expected.filter(([, want]) => want.status !== failed))(
-    "%s: both lists name its status, because it is not only `failed`",
-    (reason, want) => {
-      const meaning = explainReason(reason).meaning;
-      const inSkill = row(reason)[1];
-      for (const status of want.status) {
-        expect(meaning).toMatch(new RegExp(`\\b${status}\\b`));
-        expect(inSkill).toContain(`\`${status}\``);
-      }
-      expect(meaning.startsWith("Not a failure")).toBe(want.status.join() === "success");
-    },
-  );
+  // the text must say it, or an agent refuses a person who passed. Where it is
+  // only `failed`, the text may leave it out, and may name no other one.
+  it.each(expected)("%s: both lists name its status, and no wrong one", (reason, want) => {
+    for (const text of texts(reason)) {
+      const named = STATUSES.filter((status) => new RegExp(`\\b${status}\\b`).test(text));
+      const unsaid = want.status === failed ? failed : [];
+      expect(new Set([...named, ...unsaid]), text).toEqual(new Set(want.status));
+    }
+    expect(explainReason(reason).meaning.startsWith("Not a failure")).toBe(want.status.join() === "success");
+  });
+
+  it("errors.md: says which status a row has that names none", () => {
+    expect(section.replace(/\s+/g, " ")).toContain(
+      "Present as `reason` in the result and in the webhook. The `status` is `failed`, or `retaken` when a new try " +
+        "replaced the failed one, unless the row names another status: some reasons explain a success. " +
+        "A session can also have no reason, for example a `success`.",
+    );
+  });
 });
 
 describe("a reason that this package does not know", () => {

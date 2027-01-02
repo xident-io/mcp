@@ -336,18 +336,19 @@ describe("xident_explain_session", () => {
   it("does not present a passed test session as a failure", async () => {
     const fetchImpl = vi.fn(async () => json(200, { status: "success", verified: true, reason: "test_mode" }));
     const out = await explainSessionTool.handler({ token: "xtk_1" }, sandboxCtx(fetchImpl as never)) as Json;
-    expect(out["status"]).toBe("success");
-    expect(out["verified"]).toBe(true);
+    expect(out).toMatchObject({ source: "token", token: "xtk_1", status: "success", verified: true, reason: "test_mode" });
     expect(out["meaning"]).toContain("test key");
   });
 
   // The texts tell the reader to go by status and verified, so both are here.
-  it("gives verified as the API sent it, and null when it is absent", async () => {
-    for (const [sent, want] of [[{ verified: false }, false], [{}, null]] as const) {
-      const fetchImpl = vi.fn(async () => json(200, { status: "failed", reason: "new_from_the_server", ...sent }));
+  it("gives both as the API sent them, and null when one is absent", async () => {
+    for (const [sent, want] of [
+      [{ status: "failed", verified: false }, { status: "failed", verified: false }],
+      [{}, { status: null, verified: null }],
+    ] as const) {
+      const fetchImpl = vi.fn(async () => json(200, { reason: "new_from_the_server", ...sent }));
       const out = await explainSessionTool.handler({ token: "xtk_1" }, sandboxCtx(fetchImpl as never)) as Json;
-      expect(out["status"]).toBe("failed");
-      expect(out["verified"]).toBe(want);
+      expect(out).toMatchObject(want);
     }
   });
 
