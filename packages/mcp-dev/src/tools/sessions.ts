@@ -237,7 +237,14 @@ export const explainSessionTool: ToolDef = {
         note: "This session carries no failure reason. If status is not terminal yet, poll again.",
       });
     }
-    return ok({ source: "token", token, status: res.data["status"] ?? null, ...explainReason(reason) });
+    // The explanations tell the reader to go by status and verified.
+    return ok({
+      source: "token",
+      token,
+      status: res.data["status"] ?? null,
+      verified: res.data["verified"] ?? null,
+      ...explainReason(reason),
+    });
   },
 };
 

@@ -39,9 +39,9 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     retryable: true,
   },
   docverify_reject: {
-    meaning: "The document check did not accept the document. The result does not say which part of the check refused it.",
+    meaning: "The document check did not accept the document. The result does not say which part of the check refused it. It is billed, and another try can be billed too.",
     actor: "end_user",
-    fix: "Have the subject try once more with the original document: valid, complete in the frame, sharp and with no glare. If it is refused again, treat it as a refusal and do not loop. Do not tell the subject that the document is false.",
+    fix: "One more try can help: once, and only when the person asks, with the original document, valid, complete in the frame, sharp and with no glare. Refused again is a refusal. Do not tell the person that the document is false.",
     retryable: true,
   },
   face_not_detected: {
@@ -135,21 +135,15 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
     retryable: false,
   },
   client_unspecified: {
-    meaning: "The verification page ended the session without an exact reason, with the status failed or canceled. For example, the person stopped.",
+    meaning: "The session ended without an exact reason. With the status failed it can be a camera check that did not pass, the age check or the head turn. The result does not say so. With the status canceled, the page or your server ended it before a decision.",
     actor: "end_user",
-    fix: "Start a new verification when the person wants to try again. If it happens to many people, contact support@xident.io.",
-    retryable: true,
+    fix: "Treat failed as a refusal and start no new verification by yourself: only the person can ask for one. Do not write that the person is too young, because that is not known.",
+    retryable: false,
   },
   superseded: {
     meaning: "The session has the status canceled: another session of the same person counts now. No webhook is sent for this one, and it is not billed.",
     actor: "nobody",
     fix: "Nothing to fix. Go by the other session. If that one waits for a reviewer, wait for the decision.",
-    retryable: false,
-  },
-  account_deleted: {
-    meaning: "The session has the status canceled: the Xident account that it belonged to was deleted before the check ended. No webhook is sent for it.",
-    actor: "nobody",
-    fix: "Nothing to fix. Do not retry automatically.",
     retryable: false,
   },
   all_methods_verified: {
