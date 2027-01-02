@@ -66,7 +66,10 @@ const API_REASONS: Record<string, Expected> = {
     status: failed, actor: "integrator", retryable: true,
     says: ["that data was not available when the document was read", "Start a new verification and send expected again"],
   },
-  dob_unreadable: { status: failed, actor: "end_user", retryable: true },
+  dob_unreadable: {
+    status: failed, actor: "end_user", retryable: true,
+    says: ["or use a document that shows the full date of birth"],
+  },
   document_required: {
     status: failed, actor: "integrator", retryable: false,
     says: [
