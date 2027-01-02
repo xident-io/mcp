@@ -332,6 +332,34 @@ describe("xident_explain_session", () => {
     expect(out["reason"]).toBe("face_mismatch");
   });
 
+  // Every session of a sandbox key that passes carries this reason.
+  it("does not present a passed test session as a failure", async () => {
+    const fetchImpl = vi.fn(async () => json(200, { status: "success", verified: true, reason: "test_mode" }));
+    const out = await explainSessionTool.handler({ token: "xtk_1" }, sandboxCtx(fetchImpl as never)) as Json;
+    expect(out).toMatchObject({ source: "token", token: "xtk_1", status: "success", verified: true, reason: "test_mode" });
+    expect(out["meaning"]).toContain("test key");
+  });
+
+  // The texts tell the reader to go by status and verified, so both are here.
+  it("gives both as the API sent them, and null when one is absent", async () => {
+    for (const [sent, want] of [
+      [{ status: "failed", verified: false }, { status: "failed", verified: false }],
+      [{}, { status: null, verified: null }],
+    ] as const) {
+      const fetchImpl = vi.fn(async () => json(200, { reason: "new_from_the_server", ...sent }));
+      const out = await explainSessionTool.handler({ token: "xtk_1" }, sandboxCtx(fetchImpl as never)) as Json;
+      expect(out).toMatchObject(want);
+    }
+  });
+
+  it("says that it does not know a reason, also for a name that every object has", async () => {
+    for (const reason of ["new_from_the_server", "constructor"]) {
+      const out = await explainSessionTool.handler({ reason }, contextFromEnv({})) as Json;
+      expect(out["meaning"], reason).toContain("Unknown");
+      expect(out["fix"], reason).toContain("Do not retry automatically");
+    }
+  });
+
   it("says so plainly when a session carries no reason yet", async () => {
     const fetchImpl = vi.fn(async () => json(200, { status: "pending" }));
     const out = await explainSessionTool.handler({ token: "xtk_1" }, sandboxCtx(fetchImpl as never)) as Json;
