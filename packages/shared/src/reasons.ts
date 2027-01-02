@@ -59,7 +59,7 @@ const TABLE: Record<string, Omit<ReasonExplanation, "reason">> = {
   dob_unreadable: {
     meaning: "The document was read but the date of birth could not be extracted with confidence.",
     actor: "end_user",
-    fix: "Have the subject retake the document capture at higher resolution, ensuring the data page is flat and in focus.",
+    fix: "Have the subject retake the document capture at higher resolution, ensuring the data page is flat and in focus, or use a document that shows the full date of birth.",
     retryable: true,
   },
   blacklist_match: {
